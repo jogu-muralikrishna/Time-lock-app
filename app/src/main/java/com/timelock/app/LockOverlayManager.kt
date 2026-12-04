@@ -35,21 +35,9 @@ class LockOverlayManager(
     private var enteredPin: String = ""
     private var isErrorState: Boolean = false
 
-    private var clockTextView: TextView? = null
-    private var dateTextView: TextView? = null
     private var subtitleTextView: TextView? = null
     private var statusTextView: TextView? = null
     private val dotViews = ArrayList<View>(4)
-
-    private val clockRunnable = object : Runnable {
-        override fun run() {
-            val prefs = VaultPreferences(context)
-            val now = Calendar.getInstance()
-            clockTextView?.text = TimePinHelper.getFormattedClock(prefs.use24Hour, now)
-            dateTextView?.text = TimePinHelper.getFormattedDate(now)
-            handler.postDelayed(this, 500L)
-        }
-    }
 
     val isShowing: Boolean
         get() = rootView != null
@@ -94,13 +82,10 @@ class LockOverlayManager(
             windowManager.addView(container, params)
             rootView = container
             updateHeaderAndDots()
-            handler.removeCallbacks(clockRunnable)
-            handler.post(clockRunnable)
         }
     }
 
     fun hide() {
-        handler.removeCallbacks(clockRunnable)
         val view = rootView ?: return
         rootView = null
         dotViews.clear()
@@ -169,32 +154,15 @@ class LockOverlayManager(
             setTextColor(Color.parseColor("#60A5FA"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             gravity = Gravity.CENTER
-            setPadding(0, dp(6), 0, 0)
+            setPadding(0, dp(16), 0, 0)
         }
         subtitleTextView = subtitle
         mainColumn.addView(subtitle)
 
-        val clock = TextView(context).apply {
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 36f)
-            gravity = Gravity.CENTER
-            setPadding(0, dp(10), 0, 0)
-        }
-        clockTextView = clock
-        mainColumn.addView(clock)
-
-        val date = TextView(context).apply {
-            setTextColor(Color.parseColor("#94A3B8"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            gravity = Gravity.CENTER
-        }
-        dateTextView = date
-        mainColumn.addView(date)
-
-        mainColumn.addView(SpaceView(0, dp(22)))
+        mainColumn.addView(SpaceView(0, dp(36)))
 
         val biometricAvailable = BiometricHelper.checkAvailability(context) == BiometricStatus.Available
-        val showFingerprint = prefs.fingerprintEnabled && biometricAvailable
+        val showFingerprint = !prefs.hideFingerprint && biometricAvailable
         val showPinKeypad = !prefs.fingerprintOnlyMode || !showFingerprint
 
         dotViews.clear()

@@ -52,7 +52,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
-import java.util.Calendar
 
 @Composable
 fun LockScreen(
@@ -71,19 +70,6 @@ fun LockScreen(
     var enteredPin by remember { mutableStateOf("") }
     var isError by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
-
-    var currentTimeText by remember { mutableStateOf("") }
-    var currentDateText by remember { mutableStateOf("") }
-
-    // Update live clock every 500ms so the time-based PIN is always in sync in real time.
-    LaunchedEffect(use24Hour) {
-        while (true) {
-            val now = Calendar.getInstance()
-            currentTimeText = TimePinHelper.getFormattedClock(use24Hour, now)
-            currentDateText = TimePinHelper.getFormattedDate(now)
-            delay(500L)
-        }
-    }
 
     LaunchedEffect(biometricError) {
         if (biometricError != null) {
@@ -159,37 +145,21 @@ fun LockScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top Clock & Optional App Label (no lock logo)
+            // Optional App Label (no lock logo or visible clock)
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(top = 20.dp)
+                modifier = Modifier.padding(top = 24.dp)
             ) {
                 if (subtitleLabel.isNotBlank()) {
                     Text(
                         text = subtitleLabel,
                         color = Color(0xFF93C5FD),
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
                         textAlign = TextAlign.Center
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
                 }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Text(
-                text = currentTimeText,
-                color = Color.White,
-                fontSize = 36.sp,
-                fontWeight = FontWeight.Light,
-                letterSpacing = 1.sp
-            )
-            Text(
-                text = currentDateText,
-                color = Color(0xFF94A3B8),
-                fontSize = 13.sp
-            )
-        }
+            }
 
         // PIN Dots & Status Message
         if (showPinKeypad) {
