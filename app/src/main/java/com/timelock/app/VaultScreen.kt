@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
@@ -34,6 +35,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
@@ -57,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -78,6 +81,7 @@ fun VaultScreen(
     installedApps: List<InstalledAppInfo>,
     isLoadingApps: Boolean,
     lockedPackages: Set<String>,
+    appCustomPins: Map<String, String>,
     notes: String,
     onToggle24Hour: (Boolean) -> Unit,
     onToggleAutoLock: (Boolean) -> Unit,
@@ -87,6 +91,7 @@ fun VaultScreen(
     onToggleFingerprintEnabled: (Boolean) -> Unit,
     onToggleFingerprintOnlyMode: (Boolean) -> Unit,
     onToggleAppPackage: (String, Boolean) -> Unit,
+    onSetPinForApps: (Set<String>, String?) -> Unit,
     onRequestOverlayPermission: () -> Unit,
     onRequestUsagePermission: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
@@ -266,8 +271,10 @@ fun VaultScreen(
                 installedApps = installedApps,
                 isLoadingApps = isLoadingApps,
                 lockedPackages = lockedPackages,
+                appCustomPins = appCustomPins,
                 appLockEnabled = appLockEnabled,
                 onToggleAppPackage = onToggleAppPackage,
+                onSetPinForApps = onSetPinForApps,
                 onEnableAppLock = { onToggleAppLock(true) }
             )
             2 -> VaultNotesTab(
@@ -500,11 +507,27 @@ private fun AppLockTab(
     installedApps: List<InstalledAppInfo>,
     isLoadingApps: Boolean,
     lockedPackages: Set<String>,
+    appCustomPins: Map<String, String>,
     appLockEnabled: Boolean,
     onToggleAppPackage: (String, Boolean) -> Unit,
+    onSetPinForApps: (Set<String>, String?) -> Unit,
     onEnableAppLock: () -> Unit
 ) {
     var searchQuery by remember { mutableStateOf("") }
+    var selectedPackages by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var showPinDialog by remember { mutableStateOf(false) }
+
+    if (showPinDialog && selectedPackages.isNotEmpty()) {
+        SetCustomPinDialog(
+            appCount = selectedPackages.size,
+            onSavePin = { pin ->
+                onSetPinForApps(selectedPackages, pin)
+                selectedPackages = emptySet()
+                showPinDialog = false
+            },
+            onDismiss = { showPinDialog = false }
+        )
+    }
 
     val filteredApps = remember(installedApps, searchQuery, lockedPackages) {
         val query = searchQuery.trim().lowercase()
@@ -556,6 +579,50 @@ private fun AppLockTab(
             }
         }
 
+        if (selectedPackages.isNotEmpty()) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E3A8A)),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${selectedPackages.size} selected",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Button(
+                            onClick = { showPinDialog = true },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text("Set PIN", fontSize = 12.sp)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                onSetPinForApps(selectedPackages, null)
+                                selectedPackages = emptySet()
+                            },
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text("Time PIN", fontSize = 12.sp, color = Color.White)
+                        }
+                        TextButton(onClick = { selectedPackages = emptySet() }) {
+                            Text("Clear", fontSize = 12.sp, color = Color(0xFFCBD5E1))
+                        }
+                    }
+                }
+            }
+        }
+
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
@@ -586,24 +653,42 @@ private fun AppLockTab(
             ) {
                 items(filteredApps, key = { it.packageName }) { app ->
                     val isLocked = app.packageName in lockedPackages
+                    val isSelected = app.packageName in selectedPackages
+                    val customPin = appCustomPins[app.packageName]
                     val bitmap = remember(app.packageName) {
                         runCatching { app.icon?.toBitmap(width = 72, height = 72)?.asImageBitmap() }.getOrNull()
                     }
                     Card(
                         colors = CardDefaults.cardColors(
-                            containerColor = if (isLocked) Color(0xFF172554) else Color(0xFF131C31)
+                            containerColor = when {
+                                isSelected -> Color(0xFF1E3A8A)
+                                isLocked -> Color(0xFF172554)
+                                else -> Color(0xFF131C31)
+                            }
                         ),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onToggleAppPackage(app.packageName, !isLocked) }
+                            .clickable {
+                                val next = selectedPackages.toMutableSet()
+                                if (isSelected) next.remove(app.packageName) else next.add(app.packageName)
+                                selectedPackages = next
+                            }
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                .padding(horizontal = 8.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Checkbox(
+                                checked = isSelected,
+                                onCheckedChange = { checked ->
+                                    val next = selectedPackages.toMutableSet()
+                                    if (checked) next.add(app.packageName) else next.remove(app.packageName)
+                                    selectedPackages = next
+                                }
+                            )
                             if (bitmap != null) {
                                 Image(
                                     bitmap = bitmap,
@@ -633,8 +718,12 @@ private fun AppLockTab(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = app.packageName,
-                                    color = Color(0xFF94A3B8),
+                                    text = if (isLocked) {
+                                        if (customPin != null) "Locked • Custom PIN ($customPin)" else "Locked • Time PIN"
+                                    } else {
+                                        app.packageName
+                                    },
+                                    color = if (isLocked) Color(0xFF93C5FD) else Color(0xFF94A3B8),
                                     fontSize = 11.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -651,6 +740,62 @@ private fun AppLockTab(
             }
         }
     }
+}
+
+@Composable
+private fun SetCustomPinDialog(
+    appCount: Int,
+    onSavePin: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var pinInput by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF131C31),
+        titleContentColor = Color.White,
+        textContentColor = Color(0xFFCBD5E1),
+        title = { Text("Set 4-Digit PIN ($appCount apps)", fontWeight = FontWeight.SemiBold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Enter a 4-digit password for the selected apps. You can select other apps later and give them a different password.",
+                    fontSize = 13.sp
+                )
+                OutlinedTextField(
+                    value = pinInput,
+                    onValueChange = { value ->
+                        if (value.length <= 4 && value.all { it.isDigit() }) {
+                            pinInput = value
+                        }
+                    },
+                    placeholder = { Text("4-digit PIN (e.g. 1234)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        focusedBorderColor = Color(0xFF60A5FA),
+                        unfocusedBorderColor = Color(0xFF334155)
+                    )
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSavePin(pinInput) },
+                enabled = pinInput.length == 4,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB))
+            ) {
+                Text("Save PIN")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = Color(0xFF94A3B8))
+            }
+        }
+    )
 }
 
 @Composable
@@ -681,7 +826,51 @@ private fun VaultNotesTab(
                     fontWeight = FontWeight.SemiBold
                 )
 
-                OutlinedTextField(
+                if (selectedPackages.isNotEmpty()) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E3A8A)),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${selectedPackages.size} selected",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Button(
+                            onClick = { showPinDialog = true },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text("Set PIN", fontSize = 12.sp)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                onSetPinForApps(selectedPackages, null)
+                                selectedPackages = emptySet()
+                            },
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text("Time PIN", fontSize = 12.sp, color = Color.White)
+                        }
+                        TextButton(onClick = { selectedPackages = emptySet() }) {
+                            Text("Clear", fontSize = 12.sp, color = Color(0xFFCBD5E1))
+                        }
+                    }
+                }
+            }
+        }
+
+        OutlinedTextField(
                     value = notes,
                     onValueChange = onNotesChange,
                     modifier = Modifier.fillMaxSize(),

@@ -81,12 +81,17 @@ class LockScreenActivity : FragmentActivity() {
                     }
                 }
 
+                val customPinForApp = remember(lockedPackage, mode) {
+                    if (mode == MODE_APP_LOCK) prefs.getPinForApp(lockedPackage) else null
+                }
+
                 LockScreen(
                     use24Hour = prefs.use24Hour,
                     biometricStatus = biometricStatus,
                     subtitleLabel = appLabel,
                     fingerprintEnabled = prefs.fingerprintEnabled,
                     fingerprintOnlyMode = prefs.fingerprintOnlyMode,
+                    expectedCustomPin = customPinForApp,
                     onUnlockSuccess = { completeUnlock() },
                     onRequestBiometric = {
                         biometricError = null

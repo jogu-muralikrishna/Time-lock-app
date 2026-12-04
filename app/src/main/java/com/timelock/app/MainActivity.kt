@@ -48,6 +48,7 @@ class MainActivity : FragmentActivity() {
                 var pendingEnableScreenLock by remember { mutableStateOf(false) }
                 var pendingEnableAppLock by remember { mutableStateOf(false) }
                 var lockedPackages by remember { mutableStateOf(prefs.lockedPackages) }
+                var appCustomPins by remember { mutableStateOf(prefs.getAppCustomPins()) }
                 var notes by remember { mutableStateOf(prefs.vaultNotes) }
                 var biometricError by remember { mutableStateOf<String?>(null) }
                 var biometricStatus by remember {
@@ -125,6 +126,7 @@ class MainActivity : FragmentActivity() {
                         installedApps = installedApps,
                         isLoadingApps = isLoadingApps,
                         lockedPackages = lockedPackages,
+                        appCustomPins = appCustomPins,
                         notes = notes,
                         onToggle24Hour = { enabled ->
                             use24Hour = enabled
@@ -183,9 +185,21 @@ class MainActivity : FragmentActivity() {
                         },
                         onToggleAppPackage = { pkg, locked ->
                             val updated = lockedPackages.toMutableSet()
-                            if (locked) updated.add(pkg) else updated.remove(pkg)
+                            if (locked) {
+                                updated.add(pkg)
+                            } else {
+                                updated.remove(pkg)
+                                prefs.removeCustomPinForApp(pkg)
+                                appCustomPins = prefs.getAppCustomPins()
+                            }
                             lockedPackages = updated
                             prefs.lockedPackages = updated
+                            TimeLockService.syncServiceState(this@MainActivity)
+                        },
+                        onSetPinForApps = { packages, pin ->
+                            prefs.setCustomPinForApps(packages, pin)
+                            lockedPackages = prefs.lockedPackages
+                            appCustomPins = prefs.getAppCustomPins()
                             TimeLockService.syncServiceState(this@MainActivity)
                         },
                         onRequestOverlayPermission = {

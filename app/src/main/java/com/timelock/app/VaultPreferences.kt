@@ -42,6 +42,50 @@ class VaultPreferences(context: Context) {
         get() = prefs.getStringSet(KEY_LOCKED_PACKAGES, emptySet())?.toSet() ?: emptySet()
         set(value) = prefs.edit().putStringSet(KEY_LOCKED_PACKAGES, value.toSet()).apply()
 
+    fun getAppCustomPins(): Map<String, String> {
+        val raw = prefs.getStringSet(KEY_APP_CUSTOM_PINS, emptySet()) ?: emptySet()
+        val result = HashMap<String, String>()
+        for (entry in raw) {
+            val idx = entry.lastIndexOf('|')
+            if (idx > 0 && idx < entry.length - 1) {
+                result[entry.substring(0, idx)] = entry.substring(idx + 1)
+            }
+        }
+        return result
+    }
+
+    fun getPinForApp(packageName: String?): String? {
+        if (packageName == null) return null
+        return getAppCustomPins()[packageName]
+    }
+
+    fun setCustomPinForApps(packages: Set<String>, pin: String?) {
+        val map = getAppCustomPins().toMutableMap()
+        val locked = lockedPackages.toMutableSet()
+        for (pkg in packages) {
+            locked.add(pkg)
+            if (pin.isNullOrBlank()) {
+                map.remove(pkg)
+            } else {
+                map[pkg] = pin
+            }
+        }
+        saveCustomPinsMap(map)
+        lockedPackages = locked
+    }
+
+    fun removeCustomPinForApp(packageName: String) {
+        val map = getAppCustomPins().toMutableMap()
+        if (map.remove(packageName) != null) {
+            saveCustomPinsMap(map)
+        }
+    }
+
+    private fun saveCustomPinsMap(map: Map<String, String>) {
+        val encoded = map.entries.map { "${it.key}|${it.value}" }.toSet()
+        prefs.edit().putStringSet(KEY_APP_CUSTOM_PINS, encoded).apply()
+    }
+
     var vaultNotes: String
         get() = prefs.getString(
             KEY_NOTES,
@@ -61,6 +105,7 @@ class VaultPreferences(context: Context) {
         private const val KEY_FINGERPRINT_ONLY_MODE = "fingerprint_only_mode"
         private const val KEY_PERMISSION_PROMPT_DISMISSED = "permission_prompt_dismissed"
         private const val KEY_LOCKED_PACKAGES = "locked_packages"
+        private const val KEY_APP_CUSTOM_PINS = "app_custom_pins"
         private const val KEY_NOTES = "vault_notes"
     }
 }

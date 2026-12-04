@@ -332,7 +332,12 @@ class LockOverlayManager(
 
                 if (enteredPin.length == 4) {
                     val prefs = VaultPreferences(context)
-                    val expected = TimePinHelper.getCurrentTimePin(prefs.use24Hour)
+                    val customPin = if (currentMode == LockScreenActivity.MODE_APP_LOCK) {
+                        prefs.getPinForApp(currentLockedPackage)
+                    } else {
+                        null
+                    }
+                    val expected = customPin ?: TimePinHelper.getCurrentTimePin(prefs.use24Hour)
                     if (enteredPin == expected) {
                         val mode = currentMode
                         val pkg = currentLockedPackage

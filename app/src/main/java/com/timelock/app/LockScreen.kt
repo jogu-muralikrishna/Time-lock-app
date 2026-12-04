@@ -57,6 +57,7 @@ fun LockScreen(
     subtitleLabel: String = "Locked",
     fingerprintEnabled: Boolean = true,
     fingerprintOnlyMode: Boolean = false,
+    expectedCustomPin: String? = null,
     onUnlockSuccess: (method: String) -> Unit,
     onRequestBiometric: () -> Unit,
     onOpenBiometricSettings: () -> Unit = {},
@@ -102,10 +103,10 @@ fun LockScreen(
         enteredPin = nextPin
 
         if (nextPin.length == 4) {
-            val expectedPin = TimePinHelper.getCurrentTimePin(use24Hour)
+            val expectedPin = expectedCustomPin ?: TimePinHelper.getCurrentTimePin(use24Hour)
             if (nextPin == expectedPin) {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                onUnlockSuccess("Time PIN ($expectedPin)")
+                onUnlockSuccess(if (expectedCustomPin != null) "Custom PIN" else "Time PIN ($expectedPin)")
             } else {
                 isError = true
                 statusMessage = "Incorrect PIN"
