@@ -20,6 +20,7 @@ class LockScreenActivity : FragmentActivity() {
 
     private var mode: String = MODE_SCREEN_LOCK
     private var lockedPackage: String? = null
+    private var unlockedThisActivity: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,6 +44,7 @@ class LockScreenActivity : FragmentActivity() {
                 }
 
                 fun completeUnlock() {
+                    unlockedThisActivity = true
                     if (mode == MODE_SCREEN_LOCK) {
                         TimeLockService.screenUnlockedThisSession = true
                     } else if (mode == MODE_APP_LOCK && lockedPackage != null) {
@@ -112,6 +114,9 @@ class LockScreenActivity : FragmentActivity() {
     override fun onPause() {
         super.onPause()
         TimeLockService.isLockActivityVisible = false
+        if (!unlockedThisActivity && mode == MODE_SCREEN_LOCK) {
+            TimeLockService.reShowOverlayIfStillLocked(this, mode, lockedPackage)
+        }
     }
 
     private fun readExtras(intent: Intent?) {

@@ -25,6 +25,7 @@ class TimeLockService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var lastForegroundPackage: String? = null
     private var receiverRegistered = false
+    private lateinit var overlayManager: LockOverlayManager
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent?) {
@@ -33,6 +34,10 @@ class TimeLockService : Service() {
                     screenUnlockedThisSession = false
                     temporarilyUnlockedPackage = null
                     lastForegroundPackage = null
+                    val prefs = VaultPreferences(context)
+                    if (prefs.screenLockEnabled && PermissionHelper.hasOverlayPermission(context)) {
+                        overlayManager.show(LockScreenActivity.MODE_SCREEN_LOCK, null)
+                    }
                 }
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
                     val prefs = VaultPreferences(context)
@@ -41,7 +46,7 @@ class TimeLockService : Service() {
                         !screenUnlockedThisSession &&
                         !isLockActivityVisible
                     ) {
-                        launchLockActivity(mode = LockScreenActivity.MODE_SCREEN_LOCK, lockedPackage = null)
+                        overlayManager.show(LockScreenActivity.MODE_SCREEN_LOCK, null)
                     }
                 }
             }
@@ -58,6 +63,27 @@ class TimeLockService : Service() {
     override fun onCreate() {
         super.onCreate()
         isServiceRunning = true
+        overlayManager = LockOverlayManager(
+            context = this,
+            onUnlocked = { mode, lockedPkg ->
+                if (mode == LockScreenActivity.MODE_SCREEN_LOCK) {
+                    screenUnlockedThisSession = true
+                } else if (mode == LockScreenActivity.MODE_APP_LOCK && lockedPkg != null) {
+                    temporarilyUnlockedPackage = lockedPkg
+                }
+            },
+            onRequestBiometricActivity = { mode, lockedPkg ->
+                overlayManager.hide()
+                launchLockActivity(mode = mode, lockedPackage = lockedPkg)
+            },
+            onBackInAppLock = {
+                val homeIntent = Intent(Intent.ACTION_MAIN).apply {
+                    addCategory(Intent.CATEGORY_HOME)
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                }
+                startActivity(homeIntent)
+            }
+        )
         createNotificationChannel()
         startAsForeground()
         registerScreenReceiver()
@@ -67,9 +93,26 @@ class TimeLockService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val prefs = VaultPreferences(this)
         if (!prefs.isServiceNeeded()) {
+            overlayManager.hide()
             stopSelf()
             return START_NOT_STICKY
         }
+
+        when (intent?.action) {
+            ACTION_HIDE_OVERLAY -> overlayManager.hide()
+            ACTION_SHOW_OVERLAY_IF_LOCKED -> {
+                val mode = intent.getStringExtra(LockScreenActivity.EXTRA_MODE) ?: LockScreenActivity.MODE_SCREEN_LOCK
+                val pkg = intent.getStringExtra(LockScreenActivity.EXTRA_LOCKED_PACKAGE)
+                if (mode == LockScreenActivity.MODE_SCREEN_LOCK && prefs.screenLockEnabled && !screenUnlockedThisSession) {
+                    overlayManager.show(mode, null)
+                } else if (mode == LockScreenActivity.MODE_APP_LOCK && pkg != null && pkg != temporarilyUnlockedPackage) {
+                    overlayManager.show(mode, pkg)
+                }
+            }
+        }
+
+        val notificationManager = getSystemService(NotificationManager::class.java)
+        notificationManager.notify(NOTIFICATION_ID, buildNotification())
         return START_STICKY
     }
 
@@ -77,6 +120,7 @@ class TimeLockService : Service() {
         super.onDestroy()
         isServiceRunning = false
         handler.removeCallbacks(appPollRunnable)
+        overlayManager.hide()
         if (receiverRegistered) {
             runCatching { unregisterReceiver(screenReceiver) }
             receiverRegistered = false
@@ -154,7 +198,7 @@ class TimeLockService : Service() {
             addAction(Intent.ACTION_USER_PRESENT)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(screenReceiver, filter, RECEIVER_NOT_EXPORTED)
+            registerReceiver(screenReceiver, filter, RECEIVER_EXPORTED)
         } else {
             registerReceiver(screenReceiver, filter)
         }
@@ -181,9 +225,10 @@ class TimeLockService : Service() {
 
         if (currentPkg in prefs.lockedPackages &&
             currentPkg != temporarilyUnlockedPackage &&
-            !isLockActivityVisible
+            !isLockActivityVisible &&
+            !overlayManager.isShowing
         ) {
-            launchLockActivity(mode = LockScreenActivity.MODE_APP_LOCK, lockedPackage = currentPkg)
+            overlayManager.show(mode = LockScreenActivity.MODE_APP_LOCK, lockedPackage = currentPkg)
         }
     }
 
@@ -231,6 +276,9 @@ class TimeLockService : Service() {
         private const val NOTIFICATION_ID = 1001
         private const val POLL_INTERVAL_MS = 450L
 
+        const val ACTION_HIDE_OVERLAY = "com.timelock.app.ACTION_HIDE_OVERLAY"
+        const val ACTION_SHOW_OVERLAY_IF_LOCKED = "com.timelock.app.ACTION_SHOW_OVERLAY_IF_LOCKED"
+
         @Volatile
         var isServiceRunning: Boolean = false
 
@@ -251,6 +299,19 @@ class TimeLockService : Service() {
             } else {
                 context.stopService(intent)
             }
+        }
+
+        fun reShowOverlayIfStillLocked(context: Context, mode: String, lockedPackage: String?) {
+            val prefs = VaultPreferences(context)
+            if (!prefs.isServiceNeeded() || !PermissionHelper.hasOverlayPermission(context)) return
+            val intent = Intent(context, TimeLockService::class.java).apply {
+                action = ACTION_SHOW_OVERLAY_IF_LOCKED
+                putExtra(LockScreenActivity.EXTRA_MODE, mode)
+                if (lockedPackage != null) {
+                    putExtra(LockScreenActivity.EXTRA_LOCKED_PACKAGE, lockedPackage)
+                }
+            }
+            ContextCompat.startForegroundService(context, intent)
         }
     }
 }
