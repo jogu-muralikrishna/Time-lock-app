@@ -275,7 +275,6 @@ private fun ProtectionTab(
     screenLockEnabled: Boolean,
     appLockEnabled: Boolean,
     autoPromptBiometric: Boolean,
-    permissionPromptDismissed: Boolean,
     permissionState: PermissionState,
     onToggle24Hour: (Boolean) -> Unit,
     onToggleAutoLock: (Boolean) -> Unit,
@@ -286,7 +285,6 @@ private fun ProtectionTab(
     onRequestUsagePermission: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onRequestBatteryPermission: () -> Unit,
-    onDismissPermissionPrompt: () -> Unit,
     onOpenAppInfo: () -> Unit,
     onTestScreenLock: () -> Unit
 ) {
