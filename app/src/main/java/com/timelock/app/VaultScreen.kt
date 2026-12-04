@@ -826,51 +826,7 @@ private fun VaultNotesTab(
                     fontWeight = FontWeight.SemiBold
                 )
 
-                if (selectedPackages.isNotEmpty()) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E3A8A)),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "${selectedPackages.size} selected",
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Button(
-                            onClick = { showPinDialog = true },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text("Set PIN", fontSize = 12.sp)
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                onSetPinForApps(selectedPackages, null)
-                                selectedPackages = emptySet()
-                            },
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text("Time PIN", fontSize = 12.sp, color = Color.White)
-                        }
-                        TextButton(onClick = { selectedPackages = emptySet() }) {
-                            Text("Clear", fontSize = 12.sp, color = Color(0xFFCBD5E1))
-                        }
-                    }
-                }
-            }
-        }
-
-        OutlinedTextField(
+                OutlinedTextField(
                     value = notes,
                     onValueChange = onNotesChange,
                     modifier = Modifier.fillMaxSize(),
