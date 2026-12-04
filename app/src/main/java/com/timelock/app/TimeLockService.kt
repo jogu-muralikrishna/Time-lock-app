@@ -39,13 +39,24 @@ class TimeLockService : Service() {
                         overlayManager.show(LockScreenActivity.MODE_SCREEN_LOCK, null)
                     }
                 }
-                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
+                Intent.ACTION_SCREEN_ON -> {
                     val prefs = VaultPreferences(context)
                     if (prefs.screenLockEnabled &&
                         PermissionHelper.hasOverlayPermission(context) &&
                         !screenUnlockedThisSession &&
                         !isLockActivityVisible
                     ) {
+                        overlayManager.show(LockScreenActivity.MODE_SCREEN_LOCK, null)
+                    }
+                }
+                Intent.ACTION_USER_PRESENT -> {
+                    val prefs = VaultPreferences(context)
+                    if (prefs.screenLockEnabled &&
+                        PermissionHelper.hasOverlayPermission(context) &&
+                        !screenUnlockedThisSession &&
+                        !isLockActivityVisible
+                    ) {
+                        overlayManager.hide()
                         overlayManager.show(LockScreenActivity.MODE_SCREEN_LOCK, null)
                     }
                 }

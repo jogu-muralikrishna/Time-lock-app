@@ -200,10 +200,22 @@ class MainActivity : FragmentActivity() {
                             prefs.setCustomPinForApps(packages, pin)
                             lockedPackages = prefs.lockedPackages
                             appCustomPins = prefs.getAppCustomPins()
+                            if (!appLockEnabled) {
+                                if (permissionState.allRequiredForAppLock) {
+                                    appLockEnabled = true
+                                    prefs.appLockEnabled = true
+                                } else if (!permissionState.overlayGranted) {
+                                    pendingEnableAppLock = true
+                                    startActivity(PermissionHelper.overlaySettingsIntent(this@MainActivity))
+                                } else if (!permissionState.usageStatsGranted) {
+                                    pendingEnableAppLock = true
+                                    startActivity(PermissionHelper.usageAccessSettingsIntent())
+                                }
+                            }
                             TimeLockService.syncServiceState(this@MainActivity)
                         },
                         onRequestOverlayPermission = {
-                            pendingEnableScreenLock = true
+                            pendingEnableAppLock = true
                             startActivity(PermissionHelper.overlaySettingsIntent(this@MainActivity))
                         },
                         onDismissPermissionPrompt = {
@@ -211,6 +223,7 @@ class MainActivity : FragmentActivity() {
                             prefs.permissionPromptDismissed = true
                         },
                         onRequestUsagePermission = {
+                            pendingEnableAppLock = true
                             startActivity(PermissionHelper.usageAccessSettingsIntent())
                         },
                         onRequestNotificationPermission = {

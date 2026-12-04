@@ -113,13 +113,16 @@ fun VaultScreen(
         }
     }
 
-    val needsInitialSetup = !permissionState.notificationsGranted || !permissionState.overlayGranted
+    val needsInitialSetup = !permissionState.notificationsGranted ||
+        !permissionState.overlayGranted ||
+        !permissionState.usageStatsGranted
 
     if (!permissionPromptDismissed && needsInitialSetup) {
         PermissionSetupDialog(
             permissionState = permissionState,
             onRequestNotificationPermission = onRequestNotificationPermission,
             onRequestOverlayPermission = onRequestOverlayPermission,
+            onRequestUsagePermission = onRequestUsagePermission,
             onDismiss = onDismissPermissionPrompt
         )
     }
@@ -336,7 +339,7 @@ private fun ProtectionTab(
 
                 SettingToggleRow(
                     title = "Real-Time Screen Lock",
-                    subtitle = "Show Time PIN & Front Fingerprint on screen wake",
+                    subtitle = "Optional: Keep OFF if you use phone Fingerprint + App Lock",
                     checked = screenLockEnabled,
                     onCheckedChange = onToggleScreenLock
                 )
@@ -463,19 +466,24 @@ private fun PermissionSetupDialog(
     permissionState: PermissionState,
     onRequestNotificationPermission: () -> Unit,
     onRequestOverlayPermission: () -> Unit,
+    onRequestUsagePermission: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val (title, description, action) = if (!permissionState.notificationsGranted) {
-        Triple(
+    val (title, description, action) = when {
+        !permissionState.notificationsGranted -> Triple(
             "Allow Notifications",
-            "Tap Allow so TimeLock can keep your Real-Time Screen Lock running in the background.",
+            "Tap Allow so TimeLock can keep App Lock & Fingerprint protection active.",
             onRequestNotificationPermission
         )
-    } else {
-        Triple(
-            "Enable Screen Lock Overlay",
-            "Turn ON 'Display over other apps' for TimeLock once, and Real-Time Screen Lock will turn on automatically.",
+        !permissionState.overlayGranted -> Triple(
+            "Allow Display Over Other Apps",
+            "Turn ON 'Display over other apps' for TimeLock so it can lock your selected apps.",
             onRequestOverlayPermission
+        )
+        else -> Triple(
+            "Allow Usage Access",
+            "Turn ON 'Usage access' for TimeLock to detect when you open a locked app. App Lock will turn ON automatically.",
+            onRequestUsagePermission
         )
     }
 
@@ -577,6 +585,14 @@ private fun AppLockTab(
                     }
                 }
             }
+        }
+
+        if (selectedPackages.isEmpty()) {
+            Text(
+                text = "Select 1 or more apps below, then tap Set PIN or Time PIN",
+                color = Color(0xFF94A3B8),
+                fontSize = 12.sp
+            )
         }
 
         if (selectedPackages.isNotEmpty()) {
