@@ -2,6 +2,7 @@ package com.timelock.app
 
 import android.Manifest
 import android.app.AppOpsManager
+import android.app.admin.DevicePolicyManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -99,5 +100,15 @@ object PermissionHelper {
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
             Uri.parse("package:${context.packageName}")
         ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    fun screenLockSettingsIntent(context: Context): Intent {
+        val setLockIntent = Intent(DevicePolicyManager.ACTION_SET_NEW_PASSWORD)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return if (setLockIntent.resolveActivity(context.packageManager) != null) {
+            setLockIntent
+        } else {
+            Intent(Settings.ACTION_SECURITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
     }
 }

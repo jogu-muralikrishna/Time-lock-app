@@ -190,6 +190,9 @@ class MainActivity : FragmentActivity() {
                         onOpenAppInfo = {
                             startActivity(PermissionHelper.appDetailsSettingsIntent(this@MainActivity))
                         },
+                        onOpenScreenLockSettings = {
+                            startActivity(PermissionHelper.screenLockSettingsIntent(this@MainActivity))
+                        },
                         onTestScreenLock = {
                             val testIntent = Intent(this@MainActivity, LockScreenActivity::class.java).apply {
                                 putExtra(LockScreenActivity.EXTRA_MODE, LockScreenActivity.MODE_SCREEN_LOCK)

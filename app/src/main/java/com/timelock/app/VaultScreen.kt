@@ -89,6 +89,7 @@ fun VaultScreen(
     onRequestBatteryPermission: () -> Unit,
     onDismissPermissionPrompt: () -> Unit,
     onOpenAppInfo: () -> Unit,
+    onOpenScreenLockSettings: () -> Unit,
     onTestScreenLock: () -> Unit,
     onNotesChange: (String) -> Unit,
     onLockNow: () -> Unit
@@ -250,6 +251,7 @@ fun VaultScreen(
                 onRequestNotificationPermission = onRequestNotificationPermission,
                 onRequestBatteryPermission = onRequestBatteryPermission,
                 onOpenAppInfo = onOpenAppInfo,
+                onOpenScreenLockSettings = onOpenScreenLockSettings,
                 onTestScreenLock = onTestScreenLock
             )
             1 -> AppLockTab(
@@ -286,6 +288,7 @@ private fun ProtectionTab(
     onRequestNotificationPermission: () -> Unit,
     onRequestBatteryPermission: () -> Unit,
     onOpenAppInfo: () -> Unit,
+    onOpenScreenLockSettings: () -> Unit,
     onTestScreenLock: () -> Unit
 ) {
     Column(
@@ -346,6 +349,14 @@ private fun ProtectionTab(
                     checked = autoLockOnBackground,
                     onCheckedChange = onToggleAutoLock
                 )
+
+                OutlinedButton(
+                    onClick = onOpenScreenLockSettings,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Open Phone Screen Lock Settings (Set to None/Swipe)")
+                }
 
                 OutlinedButton(
                     onClick = onTestScreenLock,
