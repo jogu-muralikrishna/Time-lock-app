@@ -124,14 +124,40 @@ class LockOverlayManager(
         }
         root.isFocusableInTouchMode = true
         root.requestFocus()
-        root.background = GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(
-                Color.parseColor("#0B1020"),
-                Color.parseColor("#111936"),
-                Color.parseColor("#0A0E1A")
+        val prefs = VaultPreferences(context)
+        val wallpaperBitmap = prefs.loadLockWallpaperBitmap(context)
+        if (wallpaperBitmap != null) {
+            val wallpaperView = ImageView(context).apply {
+                setImageBitmap(wallpaperBitmap)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+            }
+            root.addView(
+                wallpaperView,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
             )
-        )
+            val scrim = View(context).apply {
+                setBackgroundColor(Color.parseColor("#73000000"))
+            }
+            root.addView(
+                scrim,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+        } else {
+            root.background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(
+                    Color.parseColor("#0B1020"),
+                    Color.parseColor("#111936"),
+                    Color.parseColor("#0A0E1A")
+                )
+            )
+        }
 
         val mainColumn = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -167,7 +193,6 @@ class LockOverlayManager(
 
         mainColumn.addView(SpaceView(0, dp(22)))
 
-        val prefs = VaultPreferences(context)
         val biometricAvailable = BiometricHelper.checkAvailability(context) == BiometricStatus.Available
         val showFingerprint = prefs.fingerprintEnabled && biometricAvailable
         val showPinKeypad = !prefs.fingerprintOnlyMode || !showFingerprint
@@ -362,10 +387,11 @@ class LockOverlayManager(
     }
 
     private fun updateHeaderAndDots() {
-        subtitleTextView?.text = if (currentMode == LockScreenActivity.MODE_APP_LOCK && currentLockedPackage != null) {
-            "Locked App: ${AppListHelper.getAppLabel(context, currentLockedPackage!!)}"
+        if (currentMode == LockScreenActivity.MODE_APP_LOCK && currentLockedPackage != null) {
+            subtitleTextView?.visibility = View.VISIBLE
+            subtitleTextView?.text = "Locked App: ${AppListHelper.getAppLabel(context, currentLockedPackage!!)}"
         } else {
-            "Screen Locked"
+            subtitleTextView?.visibility = View.GONE
         }
         statusTextView?.setTextColor(Color.parseColor("#94A3B8"))
         statusTextView?.text = " "

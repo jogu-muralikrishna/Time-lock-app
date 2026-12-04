@@ -263,7 +263,7 @@ class MainActivity : FragmentActivity() {
                     LockScreen(
                         use24Hour = use24Hour,
                         biometricStatus = biometricStatus,
-                        subtitleLabel = "Locked",
+                        subtitleLabel = "",
                         fingerprintEnabled = fingerprintEnabled,
                         fingerprintOnlyMode = fingerprintOnlyMode,
                         onUnlockSuccess = { method ->

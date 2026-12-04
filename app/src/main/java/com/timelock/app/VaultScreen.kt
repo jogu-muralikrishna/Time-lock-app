@@ -1,5 +1,6 @@
 package com.timelock.app
 
+import android.app.WallpaperManager
 import android.media.MediaPlayer
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -75,8 +76,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun VaultScreen(
@@ -165,7 +168,7 @@ fun VaultScreen(
                 )
                 Column {
                     Text(
-                        text = "TimeLock",
+                        text = "Smart Lock",
                         color = Color.White,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.SemiBold
@@ -308,6 +311,106 @@ fun VaultScreen(
 }
 
 @Composable
+private fun WallpaperCard() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val prefs = remember { VaultPreferences(context) }
+    var hasCustomWallpaper by remember { mutableStateOf(prefs.loadLockWallpaperBitmap(context) != null) }
+    var wallpaperStatus by remember { mutableStateOf<String?>(null) }
+
+    val imagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val saved = withContext(Dispatchers.IO) { prefs.saveLockWallpaper(context, uri) }
+                hasCustomWallpaper = saved
+                wallpaperStatus = if (saved) "Lock screen wallpaper updated!" else "Could not load image"
+            }
+        }
+    }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF131C31)),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = "Lock Screen Wallpaper",
+                color = Color.White,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = if (hasCustomWallpaper) "Custom wallpaper active on lock screen" else "Using default dark background",
+                color = Color(0xFF94A3B8),
+                fontSize = 12.sp
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = { imagePicker.launch(arrayOf("image/*")) },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Choose Wallpaper", fontSize = 12.sp)
+                }
+
+                if (hasCustomWallpaper) {
+                    OutlinedButton(
+                        onClick = {
+                            prefs.clearLockWallpaper(context)
+                            hasCustomWallpaper = false
+                            wallpaperStatus = "Reset to default background"
+                        },
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text("Reset", fontSize = 12.sp)
+                    }
+                }
+            }
+
+            if (hasCustomWallpaper) {
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            val ok = withContext(Dispatchers.IO) {
+                                runCatching {
+                                    val bmp = prefs.loadLockWallpaperBitmap(context) ?: return@runCatching false
+                                    WallpaperManager.getInstance(context).setBitmap(bmp)
+                                    true
+                                }.getOrDefault(false)
+                            }
+                            wallpaperStatus = if (ok) "Applied as phone wallpaper!" else "Failed to set phone wallpaper"
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text("Set as Phone Home/Lock Wallpaper", fontSize = 12.sp)
+                }
+            }
+
+            if (wallpaperStatus != null) {
+                Text(
+                    text = wallpaperStatus!!,
+                    color = Color(0xFF34D399),
+                    fontSize = 12.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun ProtectionTab(
     use24Hour: Boolean,
     autoLockOnBackground: Boolean,
@@ -422,6 +525,8 @@ private fun ProtectionTab(
                 }
             }
         }
+
+        WallpaperCard()
 
         // Required Permissions Card
         Card(

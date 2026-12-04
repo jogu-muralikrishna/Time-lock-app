@@ -1,6 +1,10 @@
 package com.timelock.app
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import java.io.File
 import java.util.UUID
 
 class VaultPreferences(context: Context) {
@@ -45,6 +49,29 @@ class VaultPreferences(context: Context) {
         val created = UUID.randomUUID().toString()
         prefs.edit().putString(KEY_INSTALL_ID, created).apply()
         return created
+    }
+
+    fun saveLockWallpaper(context: Context, sourceUri: Uri): Boolean {
+        return runCatching {
+            val dest = File(context.filesDir, WALLPAPER_FILE_NAME)
+            context.contentResolver.openInputStream(sourceUri)?.use { input ->
+                dest.outputStream().use { out -> input.copyTo(out) }
+            } ?: return false
+            true
+        }.getOrDefault(false)
+    }
+
+    fun loadLockWallpaperBitmap(context: Context): Bitmap? {
+        val file = File(context.filesDir, WALLPAPER_FILE_NAME)
+        if (!file.exists()) return null
+        return runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
+    }
+
+    fun clearLockWallpaper(context: Context) {
+        runCatching {
+            val file = File(context.filesDir, WALLPAPER_FILE_NAME)
+            if (file.exists()) file.delete()
+        }
     }
 
     var lockedPackages: Set<String>
@@ -114,6 +141,7 @@ class VaultPreferences(context: Context) {
         private const val KEY_FINGERPRINT_ONLY_MODE = "fingerprint_only_mode"
         private const val KEY_PERMISSION_PROMPT_DISMISSED = "permission_prompt_dismissed"
         private const val KEY_INSTALL_ID = "install_id"
+        private const val WALLPAPER_FILE_NAME = "lock_wallpaper.jpg"
         private const val KEY_LOCKED_PACKAGES = "locked_packages"
         private const val KEY_APP_CUSTOM_PINS = "app_custom_pins"
         private const val KEY_NOTES = "vault_notes"

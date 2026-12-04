@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,7 +42,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -124,36 +128,52 @@ fun LockScreen(
 
     val showPinKeypad = !fingerprintOnlyMode || !fingerprintEnabled || biometricStatus != BiometricStatus.Available
     val showFingerprint = fingerprintEnabled
+    val context = LocalContext.current
+    val wallpaperBitmap = remember {
+        VaultPreferences(context).loadLockWallpaperBitmap(context)?.asImageBitmap()
+    }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(backgroundBrush)
-            .padding(horizontal = 24.dp, vertical = 28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // Top Clock & Status Header
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(top = 12.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Lock,
+        if (wallpaperBitmap != null) {
+            Image(
+                bitmap = wallpaperBitmap,
                 contentDescription = null,
-                tint = Color(0xFF60A5FA),
-                modifier = Modifier.size(22.dp)
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
             )
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Text(
-                text = subtitleLabel,
-                color = Color(0xFF60A5FA),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                textAlign = TextAlign.Center
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.45f))
             )
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 24.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            // Top Clock & Optional App Label (no lock logo)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(top = 20.dp)
+            ) {
+                if (subtitleLabel.isNotBlank()) {
+                    Text(
+                        text = subtitleLabel,
+                        color = Color(0xFF93C5FD),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
 
             Spacer(modifier = Modifier.height(10.dp))
 
@@ -327,6 +347,7 @@ fun LockScreen(
         } else {
             Spacer(modifier = Modifier.height(16.dp))
         }
+    }
     }
 }
 
