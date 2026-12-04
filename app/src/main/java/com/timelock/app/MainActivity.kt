@@ -212,7 +212,7 @@ class MainActivity : FragmentActivity() {
                     LockScreen(
                         use24Hour = use24Hour,
                         biometricStatus = biometricStatus,
-                        subtitleLabel = "TimeLock Vault",
+                        subtitleLabel = "Locked",
                         onUnlockSuccess = { method ->
                             biometricError = null
                             unlockedMethod = method

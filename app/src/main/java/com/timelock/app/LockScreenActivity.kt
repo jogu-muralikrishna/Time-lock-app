@@ -39,7 +39,7 @@ class LockScreenActivity : FragmentActivity() {
                     if (mode == MODE_APP_LOCK && lockedPackage != null) {
                         "Locked App: ${AppListHelper.getAppLabel(this, lockedPackage!!)}"
                     } else {
-                        "Real-Time Screen Lock"
+                        "Screen Locked"
                     }
                 }
 

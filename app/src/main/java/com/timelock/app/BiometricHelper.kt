@@ -6,7 +6,6 @@ import android.os.Build
 import android.provider.Settings
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
-import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
@@ -19,22 +18,13 @@ sealed class BiometricStatus {
 
 object BiometricHelper {
 
-    private const val ALLOWED_AUTHENTICATORS = BIOMETRIC_STRONG or BIOMETRIC_WEAK
+    private const val ALLOWED_AUTHENTICATORS = BIOMETRIC_STRONG
 
     fun checkAvailability(context: Context): BiometricStatus {
         val biometricManager = BiometricManager.from(context)
         return when (biometricManager.canAuthenticate(ALLOWED_AUTHENTICATORS)) {
             BiometricManager.BIOMETRIC_SUCCESS -> BiometricStatus.Available
             BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> BiometricStatus.NoneEnrolled
-            BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE,
-            BiometricManager.BIOMETRIC_STATUS_UNKNOWN -> {
-                // Fallback check with BIOMETRIC_STRONG in case OEM reports unknown for combined flags
-                when (biometricManager.canAuthenticate(BIOMETRIC_STRONG)) {
-                    BiometricManager.BIOMETRIC_SUCCESS -> BiometricStatus.Available
-                    BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> BiometricStatus.NoneEnrolled
-                    else -> BiometricStatus.Unavailable
-                }
-            }
             else -> BiometricStatus.Unavailable
         }
     }
@@ -73,9 +63,9 @@ object BiometricHelper {
         }
 
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("TimeLock Fingerprint")
-            .setSubtitle("Verify with your fingerprint sensor to unlock")
-            .setNegativeButtonText("Use Time PIN")
+            .setTitle("Verify Fingerprint")
+            .setSubtitle("Use your enrolled fingerprint to unlock")
+            .setNegativeButtonText("Use PIN")
             .setConfirmationRequired(false)
             .setAllowedAuthenticators(ALLOWED_AUTHENTICATORS)
             .build()

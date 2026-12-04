@@ -106,7 +106,7 @@ fun LockScreen(
                 onUnlockSuccess("Time PIN ($expectedPin)")
             } else {
                 isError = true
-                statusMessage = "Incorrect PIN — enter current time"
+                statusMessage = "Incorrect PIN"
             }
         }
     }
@@ -127,41 +127,17 @@ fun LockScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // Top Clock & Mode Header
+        // Top Clock & Status Header
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.padding(top = 12.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Lock,
-                    contentDescription = null,
-                    tint = Color(0xFF60A5FA),
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    text = "TIMELOCK",
-                    color = Color(0xFF93C5FD),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 2.sp
-                )
-                Surface(
-                    color = Color(0xFF1E293B),
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Text(
-                        text = if (use24Hour) "24H" else "12H",
-                        color = Color(0xFFCBD5E1),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                    )
-                }
-            }
+            Icon(
+                imageVector = Icons.Rounded.Lock,
+                contentDescription = null,
+                tint = Color(0xFF60A5FA),
+                modifier = Modifier.size(22.dp)
+            )
 
             Spacer(modifier = Modifier.height(6.dp))
 
@@ -192,7 +168,7 @@ fun LockScreen(
         // PIN Dots & Status Message
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = "Enter current time as PIN",
+                text = "Enter PIN",
                 color = Color(0xFFCBD5E1),
                 fontSize = 14.sp
             )
@@ -402,7 +378,7 @@ private fun FrontFingerprintScanner(
 
         Text(
             text = when (biometricStatus) {
-                BiometricStatus.Available -> "Front Scanner • Tap to verify fingerprint"
+                BiometricStatus.Available -> "Tap to verify fingerprint"
                 BiometricStatus.NoneEnrolled -> "No fingerprint enrolled • Tap to open Settings"
                 BiometricStatus.Unavailable -> "Biometric unavailable"
             },

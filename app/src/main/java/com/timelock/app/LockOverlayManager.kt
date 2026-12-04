@@ -39,7 +39,6 @@ class LockOverlayManager(
     private var dateTextView: TextView? = null
     private var subtitleTextView: TextView? = null
     private var statusTextView: TextView? = null
-    private var modeBadgeView: TextView? = null
     private val dotViews = ArrayList<View>(4)
 
     private val clockRunnable = object : Runnable {
@@ -48,7 +47,6 @@ class LockOverlayManager(
             val now = Calendar.getInstance()
             clockTextView?.text = TimePinHelper.getFormattedClock(prefs.use24Hour, now)
             dateTextView?.text = TimePinHelper.getFormattedDate(now)
-            modeBadgeView?.text = if (prefs.use24Hour) "24H" else "12H"
             handler.postDelayed(this, 500L)
         }
     }
@@ -141,34 +139,6 @@ class LockOverlayManager(
             setPadding(dp(24), dp(44), dp(24), dp(28))
         }
 
-        // Top Header Row
-        val headerRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        val titleText = TextView(context).apply {
-            text = "TIMELOCK"
-            setTextColor(Color.parseColor("#93C5FD"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            typeface = Typeface.DEFAULT_BOLD
-            letterSpacing = 0.15f
-        }
-        val badge = TextView(context).apply {
-            text = "12H"
-            setTextColor(Color.parseColor("#CBD5E1"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            setPadding(dp(8), dp(2), dp(8), dp(2))
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#1E293B"))
-                cornerRadius = dp(8).toFloat()
-            }
-        }
-        modeBadgeView = badge
-        headerRow.addView(titleText)
-        headerRow.addView(SpaceView(dp(8)))
-        headerRow.addView(badge)
-        mainColumn.addView(headerRow)
-
         val subtitle = TextView(context).apply {
             setTextColor(Color.parseColor("#60A5FA"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
@@ -198,7 +168,7 @@ class LockOverlayManager(
         mainColumn.addView(SpaceView(0, dp(22)))
 
         val promptLabel = TextView(context).apply {
-            text = "Enter current time as PIN"
+            text = "Enter PIN"
             setTextColor(Color.parseColor("#CBD5E1"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             gravity = Gravity.CENTER
@@ -282,7 +252,7 @@ class LockOverlayManager(
         mainColumn.addView(fpButton)
 
         val fpLabel = TextView(context).apply {
-            text = "Front Scanner • Tap to verify fingerprint"
+            text = "Tap to verify fingerprint"
             setTextColor(Color.parseColor("#93C5FD"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             gravity = Gravity.CENTER
@@ -352,7 +322,7 @@ class LockOverlayManager(
                     } else {
                         isErrorState = true
                         statusTextView?.setTextColor(Color.parseColor("#F87171"))
-                        statusTextView?.text = "Incorrect PIN — enter current time"
+                        statusTextView?.text = "Incorrect PIN"
                         updateDots()
                         handler.postDelayed({
                             enteredPin = ""
@@ -371,7 +341,7 @@ class LockOverlayManager(
         subtitleTextView?.text = if (currentMode == LockScreenActivity.MODE_APP_LOCK && currentLockedPackage != null) {
             "Locked App: ${AppListHelper.getAppLabel(context, currentLockedPackage!!)}"
         } else {
-            "Real-Time Screen Lock"
+            "Screen Locked"
         }
         statusTextView?.setTextColor(Color.parseColor("#94A3B8"))
         statusTextView?.text = " "
