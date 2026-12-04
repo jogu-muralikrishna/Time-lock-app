@@ -28,7 +28,9 @@ import androidx.compose.material.icons.rounded.Notes
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -41,6 +43,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -83,18 +86,36 @@ fun VaultScreen(
     onRequestUsagePermission: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onRequestBatteryPermission: () -> Unit,
+    onOpenAppInfo: () -> Unit,
     onTestScreenLock: () -> Unit,
     onNotesChange: (String) -> Unit,
     onLockNow: () -> Unit
 ) {
     var activeTimePin by remember { mutableStateOf(TimePinHelper.getCurrentTimePin(use24Hour)) }
     var selectedTab by remember { mutableIntStateOf(0) }
+    var dismissPermissionPrompt by remember { mutableStateOf(false) }
 
     LaunchedEffect(use24Hour) {
         while (true) {
             activeTimePin = TimePinHelper.getCurrentTimePin(use24Hour)
             delay(1000L)
         }
+    }
+
+    val hasMissingPermission = !permissionState.notificationsGranted ||
+        !permissionState.overlayGranted ||
+        !permissionState.usageStatsGranted ||
+        !permissionState.batteryOptimizationIgnored
+
+    if (!dismissPermissionPrompt && hasMissingPermission) {
+        PermissionSetupDialog(
+            permissionState = permissionState,
+            onRequestNotificationPermission = onRequestNotificationPermission,
+            onRequestOverlayPermission = onRequestOverlayPermission,
+            onRequestUsagePermission = onRequestUsagePermission,
+            onRequestBatteryPermission = onRequestBatteryPermission,
+            onDismiss = { dismissPermissionPrompt = true }
+        )
     }
 
     Column(
@@ -232,6 +253,7 @@ fun VaultScreen(
                 onRequestUsagePermission = onRequestUsagePermission,
                 onRequestNotificationPermission = onRequestNotificationPermission,
                 onRequestBatteryPermission = onRequestBatteryPermission,
+                onOpenAppInfo = onOpenAppInfo,
                 onTestScreenLock = onTestScreenLock
             )
             1 -> AppLockTab(
@@ -267,6 +289,7 @@ private fun ProtectionTab(
     onRequestUsagePermission: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onRequestBatteryPermission: () -> Unit,
+    onOpenAppInfo: () -> Unit,
     onTestScreenLock: () -> Unit
 ) {
     Column(
@@ -382,9 +405,72 @@ private fun ProtectionTab(
                     granted = permissionState.batteryOptimizationIgnored,
                     onGrantClick = onRequestBatteryPermission
                 )
+
+                OutlinedButton(
+                    onClick = onOpenAppInfo,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Open App Info (Lockscreen & Background Pop-up)")
+                }
             }
         }
     }
+}
+
+@Composable
+private fun PermissionSetupDialog(
+    permissionState: PermissionState,
+    onRequestNotificationPermission: () -> Unit,
+    onRequestOverlayPermission: () -> Unit,
+    onRequestUsagePermission: () -> Unit,
+    onRequestBatteryPermission: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val (title, description, action) = when {
+        !permissionState.notificationsGranted -> Triple(
+            "Allow Notifications",
+            "TimeLock needs notification permission to keep Real-Time Screen Lock and App Lock active in the background.",
+            onRequestNotificationPermission
+        )
+        !permissionState.overlayGranted -> Triple(
+            "Allow Display Over Other Apps",
+            "TimeLock needs overlay permission to show the Time PIN and Front Fingerprint lock screen over your screen and locked apps.",
+            onRequestOverlayPermission
+        )
+        !permissionState.usageStatsGranted -> Triple(
+            "Allow Usage Access",
+            "TimeLock needs Usage Access to detect when you open a locked app so it can protect it immediately.",
+            onRequestUsagePermission
+        )
+        else -> Triple(
+            "Allow Unrestricted Battery",
+            "Allow TimeLock to run without battery restrictions so Android does not stop your screen lock or app lock.",
+            onRequestBatteryPermission
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF131C31),
+        titleContentColor = Color.White,
+        textContentColor = Color(0xFFCBD5E1),
+        title = { Text(title, fontWeight = FontWeight.SemiBold) },
+        text = { Text(description, fontSize = 14.sp) },
+        confirmButton = {
+            Button(
+                onClick = action,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB))
+            ) {
+                Text("Allow Now")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Later", color = Color(0xFF94A3B8))
+            }
+        }
+    )
 }
 
 @Composable
