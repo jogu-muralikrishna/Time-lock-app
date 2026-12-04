@@ -1,0 +1,680 @@
+package com.timelock.app
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.Notes
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.graphics.drawable.toBitmap
+import kotlinx.coroutines.delay
+
+@Composable
+fun VaultScreen(
+    unlockedMethod: String,
+    use24Hour: Boolean,
+    autoLockOnBackground: Boolean,
+    screenLockEnabled: Boolean,
+    appLockEnabled: Boolean,
+    autoPromptBiometric: Boolean,
+    permissionState: PermissionState,
+    installedApps: List<InstalledAppInfo>,
+    isLoadingApps: Boolean,
+    lockedPackages: Set<String>,
+    notes: String,
+    onToggle24Hour: (Boolean) -> Unit,
+    onToggleAutoLock: (Boolean) -> Unit,
+    onToggleScreenLock: (Boolean) -> Unit,
+    onToggleAppLock: (Boolean) -> Unit,
+    onToggleAutoPromptBiometric: (Boolean) -> Unit,
+    onToggleAppPackage: (String, Boolean) -> Unit,
+    onRequestOverlayPermission: () -> Unit,
+    onRequestUsagePermission: () -> Unit,
+    onRequestNotificationPermission: () -> Unit,
+    onRequestBatteryPermission: () -> Unit,
+    onTestScreenLock: () -> Unit,
+    onNotesChange: (String) -> Unit,
+    onLockNow: () -> Unit
+) {
+    var activeTimePin by remember { mutableStateOf(TimePinHelper.getCurrentTimePin(use24Hour)) }
+    var selectedTab by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(use24Hour) {
+        while (true) {
+            activeTimePin = TimePinHelper.getCurrentTimePin(use24Hour)
+            delay(1000L)
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF0B1020))
+            .padding(top = 28.dp)
+    ) {
+        // Header
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.LockOpen,
+                    contentDescription = null,
+                    tint = Color(0xFF34D399),
+                    modifier = Modifier.size(26.dp)
+                )
+                Column {
+                    Text(
+                        text = "TimeLock",
+                        color = Color.White,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Unlocked via $unlockedMethod",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 12.sp
+                    )
+                }
+            }
+
+            Button(
+                onClick = onLockNow,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1D4ED8)),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Lock,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.size(6.dp))
+                Text("Lock")
+            }
+        }
+
+        // Live PIN Preview Card
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF131C31)),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 6.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "Current Active Time PIN",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 13.sp
+                    )
+                    Text(
+                        text = "Updates every minute • ${lockedPackages.size} apps locked",
+                        color = Color(0xFF64748B),
+                        fontSize = 12.sp
+                    )
+                }
+                Text(
+                    text = activeTimePin,
+                    color = Color(0xFF60A5FA),
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 3.sp
+                )
+            }
+        }
+
+        // Tabs: Lock & Permissions | App Lock | Vault
+        TabRow(
+            selectedTabIndex = selectedTab,
+            containerColor = Color(0xFF0F172A),
+            contentColor = Color(0xFF60A5FA),
+            modifier = Modifier.padding(top = 6.dp)
+        ) {
+            Tab(
+                selected = selectedTab == 0,
+                onClick = { selectedTab = 0 },
+                text = { Text("Protection", fontSize = 13.sp) },
+                icon = { Icon(Icons.Rounded.Security, contentDescription = null, modifier = Modifier.size(18.dp)) }
+            )
+            Tab(
+                selected = selectedTab == 1,
+                onClick = { selectedTab = 1 },
+                text = { Text("Apps (${lockedPackages.size})", fontSize = 13.sp) },
+                icon = { Icon(Icons.Rounded.Apps, contentDescription = null, modifier = Modifier.size(18.dp)) }
+            )
+            Tab(
+                selected = selectedTab == 2,
+                onClick = { selectedTab = 2 },
+                text = { Text("Vault", fontSize = 13.sp) },
+                icon = { Icon(Icons.Rounded.Notes, contentDescription = null, modifier = Modifier.size(18.dp)) }
+            )
+        }
+
+        when (selectedTab) {
+            0 -> ProtectionTab(
+                use24Hour = use24Hour,
+                autoLockOnBackground = autoLockOnBackground,
+                screenLockEnabled = screenLockEnabled,
+                appLockEnabled = appLockEnabled,
+                autoPromptBiometric = autoPromptBiometric,
+                permissionState = permissionState,
+                onToggle24Hour = onToggle24Hour,
+                onToggleAutoLock = onToggleAutoLock,
+                onToggleScreenLock = onToggleScreenLock,
+                onToggleAppLock = onToggleAppLock,
+                onToggleAutoPromptBiometric = onToggleAutoPromptBiometric,
+                onRequestOverlayPermission = onRequestOverlayPermission,
+                onRequestUsagePermission = onRequestUsagePermission,
+                onRequestNotificationPermission = onRequestNotificationPermission,
+                onRequestBatteryPermission = onRequestBatteryPermission,
+                onTestScreenLock = onTestScreenLock
+            )
+            1 -> AppLockTab(
+                installedApps = installedApps,
+                isLoadingApps = isLoadingApps,
+                lockedPackages = lockedPackages,
+                appLockEnabled = appLockEnabled,
+                onToggleAppPackage = onToggleAppPackage,
+                onEnableAppLock = { onToggleAppLock(true) }
+            )
+            2 -> VaultNotesTab(
+                notes = notes,
+                onNotesChange = onNotesChange
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProtectionTab(
+    use24Hour: Boolean,
+    autoLockOnBackground: Boolean,
+    screenLockEnabled: Boolean,
+    appLockEnabled: Boolean,
+    autoPromptBiometric: Boolean,
+    permissionState: PermissionState,
+    onToggle24Hour: (Boolean) -> Unit,
+    onToggleAutoLock: (Boolean) -> Unit,
+    onToggleScreenLock: (Boolean) -> Unit,
+    onToggleAppLock: (Boolean) -> Unit,
+    onToggleAutoPromptBiometric: (Boolean) -> Unit,
+    onRequestOverlayPermission: () -> Unit,
+    onRequestUsagePermission: () -> Unit,
+    onRequestNotificationPermission: () -> Unit,
+    onRequestBatteryPermission: () -> Unit,
+    onTestScreenLock: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // Real-Time Lock Controls
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF131C31)),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Real-Time Lock Controls",
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                SettingToggleRow(
+                    title = "Real-Time Screen Lock",
+                    subtitle = "Show Time PIN & Front Fingerprint on screen wake",
+                    checked = screenLockEnabled,
+                    onCheckedChange = onToggleScreenLock
+                )
+
+                SettingToggleRow(
+                    title = "App Lock Protection",
+                    subtitle = "Require Time PIN or Fingerprint for selected apps",
+                    checked = appLockEnabled,
+                    onCheckedChange = onToggleAppLock
+                )
+
+                SettingToggleRow(
+                    title = "Auto-Prompt Fingerprint",
+                    subtitle = "Open biometric scan automatically on lock screen",
+                    checked = autoPromptBiometric,
+                    onCheckedChange = onToggleAutoPromptBiometric
+                )
+
+                SettingToggleRow(
+                    title = "24-Hour Time PIN",
+                    subtitle = "Use 21:05 -> 2105 instead of 0905",
+                    checked = use24Hour,
+                    onCheckedChange = onToggle24Hour
+                )
+
+                SettingToggleRow(
+                    title = "Auto-Lock Vault on Background",
+                    subtitle = "Lock this app when switching away",
+                    checked = autoLockOnBackground,
+                    onCheckedChange = onToggleAutoLock
+                )
+
+                OutlinedButton(
+                    onClick = onTestScreenLock,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Preview Real-Time Lock Screen")
+                }
+            }
+        }
+
+        // Required Permissions Card
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF131C31)),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Required Android Permissions",
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                PermissionRow(
+                    title = "Display Over Other Apps",
+                    subtitle = "Required for Real-Time Screen Lock & App Lock",
+                    granted = permissionState.overlayGranted,
+                    onGrantClick = onRequestOverlayPermission
+                )
+
+                PermissionRow(
+                    title = "Usage Access",
+                    subtitle = "Required to detect when a locked app opens",
+                    granted = permissionState.usageStatsGranted,
+                    onGrantClick = onRequestUsagePermission
+                )
+
+                PermissionRow(
+                    title = "Notifications",
+                    subtitle = "Keeps background lock protection running",
+                    granted = permissionState.notificationsGranted,
+                    onGrantClick = onRequestNotificationPermission
+                )
+
+                PermissionRow(
+                    title = "Unrestricted Battery",
+                    subtitle = "Prevents Android from stopping TimeLock in background",
+                    granted = permissionState.batteryOptimizationIgnored,
+                    onGrantClick = onRequestBatteryPermission
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppLockTab(
+    installedApps: List<InstalledAppInfo>,
+    isLoadingApps: Boolean,
+    lockedPackages: Set<String>,
+    appLockEnabled: Boolean,
+    onToggleAppPackage: (String, Boolean) -> Unit,
+    onEnableAppLock: () -> Unit
+) {
+    var searchQuery by remember { mutableStateOf("") }
+
+    val filteredApps = remember(installedApps, searchQuery, lockedPackages) {
+        val query = searchQuery.trim().lowercase()
+        installedApps
+            .filter {
+                query.isEmpty() ||
+                    it.label.lowercase().contains(query) ||
+                    it.packageName.lowercase().contains(query)
+            }
+            .sortedWith(
+                compareByDescending<InstalledAppInfo> { it.packageName in lockedPackages }
+                    .thenBy { it.label.lowercase() }
+            )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        if (!appLockEnabled) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "App Lock is currently OFF",
+                        color = Color(0xFFFBBF24),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Button(
+                        onClick = onEnableAppLock,
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text("Turn On", fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            placeholder = { Text("Search installed apps...") },
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White,
+                focusedBorderColor = Color(0xFF60A5FA),
+                unfocusedBorderColor = Color(0xFF334155)
+            )
+        )
+
+        if (isLoadingApps) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(color = Color(0xFF60A5FA))
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(filteredApps, key = { it.packageName }) { app ->
+                    val isLocked = app.packageName in lockedPackages
+                    val bitmap = remember(app.packageName) {
+                        runCatching { app.icon?.toBitmap(width = 72, height = 72)?.asImageBitmap() }.getOrNull()
+                    }
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (isLocked) Color(0xFF172554) else Color(0xFF131C31)
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onToggleAppPackage(app.packageName, !isLocked) }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (bitmap != null) {
+                                Image(
+                                    bitmap = bitmap,
+                                    contentDescription = app.label,
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.Apps,
+                                    contentDescription = null,
+                                    tint = Color(0xFF60A5FA),
+                                    modifier = Modifier.size(38.dp)
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.width(12.dp))
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = app.label,
+                                    color = Color.White,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = app.packageName,
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            Switch(
+                                checked = isLocked,
+                                onCheckedChange = { checked -> onToggleAppPackage(app.packageName, checked) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VaultNotesTab(
+    notes: String,
+    onNotesChange: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(20.dp)
+    ) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF131C31)),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Private Notes",
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = onNotesChange,
+                    modifier = Modifier.fillMaxSize(),
+                    placeholder = { Text("Write private notes here...") },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color(0xFFE2E8F0),
+                        focusedBorderColor = Color(0xFF60A5FA),
+                        unfocusedBorderColor = Color(0xFF334155)
+                    )
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(
+                text = title,
+                color = Color.White,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                text = subtitle,
+                color = Color(0xFF94A3B8),
+                fontSize = 12.sp
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange
+        )
+    }
+}
+
+@Composable
+private fun PermissionRow(
+    title: String,
+    subtitle: String,
+    granted: Boolean,
+    onGrantClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            modifier = Modifier.weight(1f).padding(end = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = if (granted) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
+                contentDescription = null,
+                tint = if (granted) Color(0xFF34D399) else Color(0xFFFBBF24),
+                modifier = Modifier.size(20.dp)
+            )
+            Column {
+                Text(
+                    text = title,
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = subtitle,
+                    color = Color(0xFF94A3B8),
+                    fontSize = 11.sp
+                )
+            }
+        }
+
+        if (granted) {
+            Text(
+                text = "Granted",
+                color = Color(0xFF34D399),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        } else {
+            Button(
+                onClick = onGrantClick,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Text("Grant", fontSize = 12.sp)
+            }
+        }
+    }
+}

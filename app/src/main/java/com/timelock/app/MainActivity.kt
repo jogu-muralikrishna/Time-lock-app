@@ -1,0 +1,214 @@
+package com.timelock.app
+
+import android.Manifest
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+class MainActivity : FragmentActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+
+        val prefs = VaultPreferences(this)
+
+        setContent {
+            MaterialTheme(colorScheme = darkColorScheme()) {
+                val lifecycleOwner = LocalLifecycleOwner.current
+
+                var isUnlocked by remember { mutableStateOf(false) }
+                var unlockedMethod by remember { mutableStateOf("Time PIN") }
+                var use24Hour by remember { mutableStateOf(prefs.use24Hour) }
+                var autoLock by remember { mutableStateOf(prefs.autoLockOnBackground) }
+                var screenLockEnabled by remember { mutableStateOf(prefs.screenLockEnabled) }
+                var appLockEnabled by remember { mutableStateOf(prefs.appLockEnabled) }
+                var autoPromptBiometric by remember { mutableStateOf(prefs.autoPromptBiometric) }
+                var lockedPackages by remember { mutableStateOf(prefs.lockedPackages) }
+                var notes by remember { mutableStateOf(prefs.vaultNotes) }
+                var biometricError by remember { mutableStateOf<String?>(null) }
+                var biometricStatus by remember {
+                    mutableStateOf(BiometricHelper.checkAvailability(this))
+                }
+                var permissionState by remember {
+                    mutableStateOf(PermissionHelper.getState(this))
+                }
+                var installedApps by remember { mutableStateOf<List<InstalledAppInfo>>(emptyList()) }
+                var isLoadingApps by remember { mutableStateOf(true) }
+
+                val notificationPermissionLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.RequestPermission()
+                ) {
+                    permissionState = PermissionHelper.getState(this@MainActivity)
+                }
+
+                // Load installed launchable apps off the main thread when unlocked
+                LaunchedEffect(isUnlocked) {
+                    if (isUnlocked && installedApps.isEmpty()) {
+                        isLoadingApps = true
+                        installedApps = withContext(Dispatchers.IO) {
+                            AppListHelper.getLaunchableApps(this@MainActivity)
+                        }
+                        isLoadingApps = false
+                    }
+                }
+
+                // Refresh permissions, biometric status & auto-lock when returning from background/settings
+                DisposableEffect(lifecycleOwner, autoLock) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        when (event) {
+                            Lifecycle.Event.ON_RESUME -> {
+                                biometricStatus = BiometricHelper.checkAvailability(this@MainActivity)
+                                permissionState = PermissionHelper.getState(this@MainActivity)
+                                TimeLockService.syncServiceState(this@MainActivity)
+                            }
+                            Lifecycle.Event.ON_STOP -> {
+                                if (autoLock) {
+                                    isUnlocked = false
+                                }
+                            }
+                            else -> Unit
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose {
+                        lifecycleOwner.lifecycle.removeObserver(observer)
+                    }
+                }
+
+                if (isUnlocked) {
+                    VaultScreen(
+                        unlockedMethod = unlockedMethod,
+                        use24Hour = use24Hour,
+                        autoLockOnBackground = autoLock,
+                        screenLockEnabled = screenLockEnabled,
+                        appLockEnabled = appLockEnabled,
+                        autoPromptBiometric = autoPromptBiometric,
+                        permissionState = permissionState,
+                        installedApps = installedApps,
+                        isLoadingApps = isLoadingApps,
+                        lockedPackages = lockedPackages,
+                        notes = notes,
+                        onToggle24Hour = { enabled ->
+                            use24Hour = enabled
+                            prefs.use24Hour = enabled
+                        },
+                        onToggleAutoLock = { enabled ->
+                            autoLock = enabled
+                            prefs.autoLockOnBackground = enabled
+                        },
+                        onToggleScreenLock = { enabled ->
+                            if (enabled && !permissionState.overlayGranted) {
+                                startActivity(PermissionHelper.overlaySettingsIntent(this@MainActivity))
+                            } else {
+                                screenLockEnabled = enabled
+                                prefs.screenLockEnabled = enabled
+                                TimeLockService.syncServiceState(this@MainActivity)
+                            }
+                        },
+                        onToggleAppLock = { enabled ->
+                            when {
+                                enabled && !permissionState.overlayGranted -> {
+                                    startActivity(PermissionHelper.overlaySettingsIntent(this@MainActivity))
+                                }
+                                enabled && !permissionState.usageStatsGranted -> {
+                                    startActivity(PermissionHelper.usageAccessSettingsIntent())
+                                }
+                                else -> {
+                                    appLockEnabled = enabled
+                                    prefs.appLockEnabled = enabled
+                                    TimeLockService.syncServiceState(this@MainActivity)
+                                }
+                            }
+                        },
+                        onToggleAutoPromptBiometric = { enabled ->
+                            autoPromptBiometric = enabled
+                            prefs.autoPromptBiometric = enabled
+                        },
+                        onToggleAppPackage = { pkg, locked ->
+                            val updated = lockedPackages.toMutableSet()
+                            if (locked) updated.add(pkg) else updated.remove(pkg)
+                            lockedPackages = updated
+                            prefs.lockedPackages = updated
+                            TimeLockService.syncServiceState(this@MainActivity)
+                        },
+                        onRequestOverlayPermission = {
+                            startActivity(PermissionHelper.overlaySettingsIntent(this@MainActivity))
+                        },
+                        onRequestUsagePermission = {
+                            startActivity(PermissionHelper.usageAccessSettingsIntent())
+                        },
+                        onRequestNotificationPermission = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        },
+                        onRequestBatteryPermission = {
+                            startActivity(PermissionHelper.batteryOptimizationIntent(this@MainActivity))
+                        },
+                        onTestScreenLock = {
+                            val testIntent = Intent(this@MainActivity, LockScreenActivity::class.java).apply {
+                                putExtra(LockScreenActivity.EXTRA_MODE, LockScreenActivity.MODE_SCREEN_LOCK)
+                            }
+                            startActivity(testIntent)
+                        },
+                        onNotesChange = { updated ->
+                            notes = updated
+                            prefs.vaultNotes = updated
+                        },
+                        onLockNow = {
+                            biometricError = null
+                            isUnlocked = false
+                        }
+                    )
+                } else {
+                    LockScreen(
+                        use24Hour = use24Hour,
+                        biometricStatus = biometricStatus,
+                        subtitleLabel = "TimeLock Vault",
+                        onUnlockSuccess = { method ->
+                            biometricError = null
+                            unlockedMethod = method
+                            isUnlocked = true
+                        },
+                        onRequestBiometric = {
+                            biometricError = null
+                            BiometricHelper.showPrompt(
+                                activity = this@MainActivity,
+                                onSuccess = {
+                                    unlockedMethod = "Fingerprint"
+                                    isUnlocked = true
+                                },
+                                onError = { error ->
+                                    biometricError = error
+                                }
+                            )
+                        },
+                        onOpenBiometricSettings = {
+                            startActivity(BiometricHelper.biometricEnrollIntent())
+                        },
+                        biometricError = biometricError
+                    )
+                }
+            }
+        }
+    }
+}
