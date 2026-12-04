@@ -42,6 +42,9 @@ class MainActivity : FragmentActivity() {
                 var screenLockEnabled by remember { mutableStateOf(prefs.screenLockEnabled) }
                 var appLockEnabled by remember { mutableStateOf(prefs.appLockEnabled) }
                 var autoPromptBiometric by remember { mutableStateOf(prefs.autoPromptBiometric) }
+                var permissionPromptDismissed by remember { mutableStateOf(prefs.permissionPromptDismissed) }
+                var pendingEnableScreenLock by remember { mutableStateOf(false) }
+                var pendingEnableAppLock by remember { mutableStateOf(false) }
                 var lockedPackages by remember { mutableStateOf(prefs.lockedPackages) }
                 var notes by remember { mutableStateOf(prefs.vaultNotes) }
                 var biometricError by remember { mutableStateOf<String?>(null) }
@@ -77,7 +80,18 @@ class MainActivity : FragmentActivity() {
                         when (event) {
                             Lifecycle.Event.ON_RESUME -> {
                                 biometricStatus = BiometricHelper.checkAvailability(this@MainActivity)
-                                permissionState = PermissionHelper.getState(this@MainActivity)
+                                val updatedPerms = PermissionHelper.getState(this@MainActivity)
+                                permissionState = updatedPerms
+                                if (pendingEnableScreenLock && updatedPerms.overlayGranted) {
+                                    pendingEnableScreenLock = false
+                                    screenLockEnabled = true
+                                    prefs.screenLockEnabled = true
+                                }
+                                if (pendingEnableAppLock && updatedPerms.allRequiredForAppLock) {
+                                    pendingEnableAppLock = false
+                                    appLockEnabled = true
+                                    prefs.appLockEnabled = true
+                                }
                                 TimeLockService.syncServiceState(this@MainActivity)
                             }
                             Lifecycle.Event.ON_STOP -> {
@@ -102,6 +116,7 @@ class MainActivity : FragmentActivity() {
                         screenLockEnabled = screenLockEnabled,
                         appLockEnabled = appLockEnabled,
                         autoPromptBiometric = autoPromptBiometric,
+                        permissionPromptDismissed = permissionPromptDismissed,
                         permissionState = permissionState,
                         installedApps = installedApps,
                         isLoadingApps = isLoadingApps,
@@ -117,6 +132,7 @@ class MainActivity : FragmentActivity() {
                         },
                         onToggleScreenLock = { enabled ->
                             if (enabled && !permissionState.overlayGranted) {
+                                pendingEnableScreenLock = true
                                 startActivity(PermissionHelper.overlaySettingsIntent(this@MainActivity))
                             } else {
                                 screenLockEnabled = enabled
@@ -127,9 +143,11 @@ class MainActivity : FragmentActivity() {
                         onToggleAppLock = { enabled ->
                             when {
                                 enabled && !permissionState.overlayGranted -> {
+                                    pendingEnableAppLock = true
                                     startActivity(PermissionHelper.overlaySettingsIntent(this@MainActivity))
                                 }
                                 enabled && !permissionState.usageStatsGranted -> {
+                                    pendingEnableAppLock = true
                                     startActivity(PermissionHelper.usageAccessSettingsIntent())
                                 }
                                 else -> {
@@ -151,7 +169,12 @@ class MainActivity : FragmentActivity() {
                             TimeLockService.syncServiceState(this@MainActivity)
                         },
                         onRequestOverlayPermission = {
+                            pendingEnableScreenLock = true
                             startActivity(PermissionHelper.overlaySettingsIntent(this@MainActivity))
+                        },
+                        onDismissPermissionPrompt = {
+                            permissionPromptDismissed = true
+                            prefs.permissionPromptDismissed = true
                         },
                         onRequestUsagePermission = {
                             startActivity(PermissionHelper.usageAccessSettingsIntent())

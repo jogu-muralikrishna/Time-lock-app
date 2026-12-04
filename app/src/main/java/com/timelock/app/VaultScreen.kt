@@ -71,6 +71,7 @@ fun VaultScreen(
     screenLockEnabled: Boolean,
     appLockEnabled: Boolean,
     autoPromptBiometric: Boolean,
+    permissionPromptDismissed: Boolean,
     permissionState: PermissionState,
     installedApps: List<InstalledAppInfo>,
     isLoadingApps: Boolean,
@@ -86,6 +87,7 @@ fun VaultScreen(
     onRequestUsagePermission: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onRequestBatteryPermission: () -> Unit,
+    onDismissPermissionPrompt: () -> Unit,
     onOpenAppInfo: () -> Unit,
     onTestScreenLock: () -> Unit,
     onNotesChange: (String) -> Unit,
@@ -93,7 +95,6 @@ fun VaultScreen(
 ) {
     var activeTimePin by remember { mutableStateOf(TimePinHelper.getCurrentTimePin(use24Hour)) }
     var selectedTab by remember { mutableIntStateOf(0) }
-    var dismissPermissionPrompt by remember { mutableStateOf(false) }
 
     LaunchedEffect(use24Hour) {
         while (true) {
@@ -102,19 +103,14 @@ fun VaultScreen(
         }
     }
 
-    val hasMissingPermission = !permissionState.notificationsGranted ||
-        !permissionState.overlayGranted ||
-        !permissionState.usageStatsGranted ||
-        !permissionState.batteryOptimizationIgnored
+    val needsInitialSetup = !permissionState.notificationsGranted || !permissionState.overlayGranted
 
-    if (!dismissPermissionPrompt && hasMissingPermission) {
+    if (!permissionPromptDismissed && needsInitialSetup) {
         PermissionSetupDialog(
             permissionState = permissionState,
             onRequestNotificationPermission = onRequestNotificationPermission,
             onRequestOverlayPermission = onRequestOverlayPermission,
-            onRequestUsagePermission = onRequestUsagePermission,
-            onRequestBatteryPermission = onRequestBatteryPermission,
-            onDismiss = { dismissPermissionPrompt = true }
+            onDismiss = onDismissPermissionPrompt
         )
     }
 
@@ -279,6 +275,7 @@ private fun ProtectionTab(
     screenLockEnabled: Boolean,
     appLockEnabled: Boolean,
     autoPromptBiometric: Boolean,
+    permissionPromptDismissed: Boolean,
     permissionState: PermissionState,
     onToggle24Hour: (Boolean) -> Unit,
     onToggleAutoLock: (Boolean) -> Unit,
@@ -289,6 +286,7 @@ private fun ProtectionTab(
     onRequestUsagePermission: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onRequestBatteryPermission: () -> Unit,
+    onDismissPermissionPrompt: () -> Unit,
     onOpenAppInfo: () -> Unit,
     onTestScreenLock: () -> Unit
 ) {
@@ -423,30 +421,19 @@ private fun PermissionSetupDialog(
     permissionState: PermissionState,
     onRequestNotificationPermission: () -> Unit,
     onRequestOverlayPermission: () -> Unit,
-    onRequestUsagePermission: () -> Unit,
-    onRequestBatteryPermission: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val (title, description, action) = when {
-        !permissionState.notificationsGranted -> Triple(
+    val (title, description, action) = if (!permissionState.notificationsGranted) {
+        Triple(
             "Allow Notifications",
-            "TimeLock needs notification permission to keep Real-Time Screen Lock and App Lock active in the background.",
+            "Tap Allow so TimeLock can keep your Real-Time Screen Lock running in the background.",
             onRequestNotificationPermission
         )
-        !permissionState.overlayGranted -> Triple(
-            "Allow Display Over Other Apps",
-            "TimeLock needs overlay permission to show the Time PIN and Front Fingerprint lock screen over your screen and locked apps.",
+    } else {
+        Triple(
+            "Enable Screen Lock Overlay",
+            "Turn ON 'Display over other apps' for TimeLock once, and Real-Time Screen Lock will turn on automatically.",
             onRequestOverlayPermission
-        )
-        !permissionState.usageStatsGranted -> Triple(
-            "Allow Usage Access",
-            "TimeLock needs Usage Access to detect when you open a locked app so it can protect it immediately.",
-            onRequestUsagePermission
-        )
-        else -> Triple(
-            "Allow Unrestricted Battery",
-            "Allow TimeLock to run without battery restrictions so Android does not stop your screen lock or app lock.",
-            onRequestBatteryPermission
         )
     }
 

@@ -26,6 +26,10 @@ class VaultPreferences(context: Context) {
         get() = prefs.getBoolean(KEY_AUTO_PROMPT_BIOMETRIC, true)
         set(value) = prefs.edit().putBoolean(KEY_AUTO_PROMPT_BIOMETRIC, value).apply()
 
+    var permissionPromptDismissed: Boolean
+        get() = prefs.getBoolean(KEY_PERMISSION_PROMPT_DISMISSED, false)
+        set(value) = prefs.edit().putBoolean(KEY_PERMISSION_PROMPT_DISMISSED, value).apply()
+
     var lockedPackages: Set<String>
         get() = prefs.getStringSet(KEY_LOCKED_PACKAGES, emptySet())?.toSet() ?: emptySet()
         set(value) = prefs.edit().putStringSet(KEY_LOCKED_PACKAGES, value.toSet()).apply()
@@ -45,6 +49,7 @@ class VaultPreferences(context: Context) {
         private const val KEY_SCREEN_LOCK_ENABLED = "screen_lock_enabled"
         private const val KEY_APP_LOCK_ENABLED = "app_lock_enabled"
         private const val KEY_AUTO_PROMPT_BIOMETRIC = "auto_prompt_biometric"
+        private const val KEY_PERMISSION_PROMPT_DISMISSED = "permission_prompt_dismissed"
         private const val KEY_LOCKED_PACKAGES = "locked_packages"
         private const val KEY_NOTES = "vault_notes"
     }
