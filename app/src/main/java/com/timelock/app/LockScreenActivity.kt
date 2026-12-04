@@ -69,7 +69,10 @@ class LockScreenActivity : FragmentActivity() {
 
                 // Auto-trigger biometric prompt when lock screen opens if enabled
                 LaunchedEffect(Unit) {
-                    if (prefs.autoPromptBiometric && biometricStatus == BiometricStatus.Available) {
+                    if (prefs.fingerprintEnabled &&
+                        (prefs.autoPromptBiometric || prefs.fingerprintOnlyMode) &&
+                        biometricStatus == BiometricStatus.Available
+                    ) {
                         BiometricHelper.showPrompt(
                             activity = this@LockScreenActivity,
                             onSuccess = { completeUnlock() },
@@ -82,6 +85,8 @@ class LockScreenActivity : FragmentActivity() {
                     use24Hour = prefs.use24Hour,
                     biometricStatus = biometricStatus,
                     subtitleLabel = appLabel,
+                    fingerprintEnabled = prefs.fingerprintEnabled,
+                    fingerprintOnlyMode = prefs.fingerprintOnlyMode,
                     onUnlockSuccess = { completeUnlock() },
                     onRequestBiometric = {
                         biometricError = null

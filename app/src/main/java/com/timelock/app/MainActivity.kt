@@ -42,6 +42,8 @@ class MainActivity : FragmentActivity() {
                 var screenLockEnabled by remember { mutableStateOf(prefs.screenLockEnabled) }
                 var appLockEnabled by remember { mutableStateOf(prefs.appLockEnabled) }
                 var autoPromptBiometric by remember { mutableStateOf(prefs.autoPromptBiometric) }
+                var fingerprintEnabled by remember { mutableStateOf(prefs.fingerprintEnabled) }
+                var fingerprintOnlyMode by remember { mutableStateOf(prefs.fingerprintOnlyMode) }
                 var permissionPromptDismissed by remember { mutableStateOf(prefs.permissionPromptDismissed) }
                 var pendingEnableScreenLock by remember { mutableStateOf(false) }
                 var pendingEnableAppLock by remember { mutableStateOf(false) }
@@ -116,6 +118,8 @@ class MainActivity : FragmentActivity() {
                         screenLockEnabled = screenLockEnabled,
                         appLockEnabled = appLockEnabled,
                         autoPromptBiometric = autoPromptBiometric,
+                        fingerprintEnabled = fingerprintEnabled,
+                        fingerprintOnlyMode = fingerprintOnlyMode,
                         permissionPromptDismissed = permissionPromptDismissed,
                         permissionState = permissionState,
                         installedApps = installedApps,
@@ -160,6 +164,22 @@ class MainActivity : FragmentActivity() {
                         onToggleAutoPromptBiometric = { enabled ->
                             autoPromptBiometric = enabled
                             prefs.autoPromptBiometric = enabled
+                        },
+                        onToggleFingerprintEnabled = { enabled ->
+                            fingerprintEnabled = enabled
+                            prefs.fingerprintEnabled = enabled
+                            if (!enabled) {
+                                fingerprintOnlyMode = false
+                                prefs.fingerprintOnlyMode = false
+                            }
+                        },
+                        onToggleFingerprintOnlyMode = { enabled ->
+                            fingerprintOnlyMode = enabled
+                            prefs.fingerprintOnlyMode = enabled
+                            if (enabled) {
+                                fingerprintEnabled = true
+                                prefs.fingerprintEnabled = true
+                            }
                         },
                         onToggleAppPackage = { pkg, locked ->
                             val updated = lockedPackages.toMutableSet()
@@ -213,6 +233,8 @@ class MainActivity : FragmentActivity() {
                         use24Hour = use24Hour,
                         biometricStatus = biometricStatus,
                         subtitleLabel = "Locked",
+                        fingerprintEnabled = fingerprintEnabled,
+                        fingerprintOnlyMode = fingerprintOnlyMode,
                         onUnlockSuccess = { method ->
                             biometricError = null
                             unlockedMethod = method

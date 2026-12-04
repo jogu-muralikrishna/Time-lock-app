@@ -54,7 +54,9 @@ import java.util.Calendar
 fun LockScreen(
     use24Hour: Boolean,
     biometricStatus: BiometricStatus,
-    subtitleLabel: String = "TimeLock Vault",
+    subtitleLabel: String = "Locked",
+    fingerprintEnabled: Boolean = true,
+    fingerprintOnlyMode: Boolean = false,
     onUnlockSuccess: (method: String) -> Unit,
     onRequestBiometric: () -> Unit,
     onOpenBiometricSettings: () -> Unit = {},
@@ -119,6 +121,9 @@ fun LockScreen(
         )
     )
 
+    val showPinKeypad = !fingerprintOnlyMode || !fingerprintEnabled || biometricStatus != BiometricStatus.Available
+    val showFingerprint = fingerprintEnabled
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -166,12 +171,13 @@ fun LockScreen(
         }
 
         // PIN Dots & Status Message
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = "Enter PIN",
-                color = Color(0xFFCBD5E1),
-                fontSize = 14.sp
-            )
+        if (showPinKeypad) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "Enter PIN",
+                    color = Color(0xFFCBD5E1),
+                    fontSize = 14.sp
+                )
 
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -206,19 +212,19 @@ fun LockScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            Text(
-                text = statusMessage ?: " ",
-                color = if (isError) Color(0xFFF87171) else Color(0xFF94A3B8),
-                fontSize = 13.sp,
-                textAlign = TextAlign.Center
-            )
-        }
+                Text(
+                    text = statusMessage ?: " ",
+                    color = if (isError) Color(0xFFF87171) else Color(0xFF94A3B8),
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center
+                )
+            }
 
-        // Numeric Keypad
-        Column(
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+            // Numeric Keypad
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
             val rows = listOf(
                 listOf("1", "2", "3"),
                 listOf("4", "5", "6"),
@@ -286,28 +292,40 @@ fun LockScreen(
                         modifier = Modifier.size(24.dp)
                     )
                 }
+                }
             }
+        } else {
+            Text(
+                text = statusMessage ?: "Use your fingerprint to unlock",
+                color = Color(0xFFCBD5E1),
+                fontSize = 15.sp,
+                textAlign = TextAlign.Center
+            )
         }
 
         // Front In-Display Style Fingerprint Scanner
-        FrontFingerprintScanner(
-            biometricStatus = biometricStatus,
-            onTap = {
-                when (biometricStatus) {
-                    BiometricStatus.Available -> {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onRequestBiometric()
-                    }
-                    BiometricStatus.NoneEnrolled -> {
-                        statusMessage = "No fingerprint enrolled — opening Settings"
-                        onOpenBiometricSettings()
-                    }
-                    BiometricStatus.Unavailable -> {
-                        statusMessage = "Biometric hardware unavailable on this device"
+        if (showFingerprint) {
+            FrontFingerprintScanner(
+                biometricStatus = biometricStatus,
+                onTap = {
+                    when (biometricStatus) {
+                        BiometricStatus.Available -> {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onRequestBiometric()
+                        }
+                        BiometricStatus.NoneEnrolled -> {
+                            statusMessage = "No fingerprint enrolled — opening Settings"
+                            onOpenBiometricSettings()
+                        }
+                        BiometricStatus.Unavailable -> {
+                            statusMessage = "Fingerprint hardware unavailable on this device"
+                        }
                     }
                 }
-            }
-        )
+            )
+        } else {
+            Spacer(modifier = Modifier.height(16.dp))
+        }
     }
 }
 

@@ -167,98 +167,117 @@ class LockOverlayManager(
 
         mainColumn.addView(SpaceView(0, dp(22)))
 
-        val promptLabel = TextView(context).apply {
-            text = "Enter PIN"
-            setTextColor(Color.parseColor("#CBD5E1"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            gravity = Gravity.CENTER
-        }
-        mainColumn.addView(promptLabel)
+        val prefs = VaultPreferences(context)
+        val biometricAvailable = BiometricHelper.checkAvailability(context) == BiometricStatus.Available
+        val showFingerprint = prefs.fingerprintEnabled && biometricAvailable
+        val showPinKeypad = !prefs.fingerprintOnlyMode || !showFingerprint
 
-        mainColumn.addView(SpaceView(0, dp(14)))
-
-        // 4 PIN Dots
-        val dotsRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
         dotViews.clear()
-        repeat(4) { index ->
-            val dot = View(context).apply {
-                layoutParams = LinearLayout.LayoutParams(dp(16), dp(16)).apply {
-                    if (index > 0) marginStart = dp(18)
-                }
+        if (showPinKeypad) {
+            val promptLabel = TextView(context).apply {
+                text = "Enter PIN"
+                setTextColor(Color.parseColor("#CBD5E1"))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                gravity = Gravity.CENTER
             }
-            dotViews.add(dot)
-            dotsRow.addView(dot)
-        }
-        mainColumn.addView(dotsRow)
+            mainColumn.addView(promptLabel)
 
-        val status = TextView(context).apply {
-            text = " "
-            setTextColor(Color.parseColor("#94A3B8"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            gravity = Gravity.CENTER
-            setPadding(0, dp(10), 0, dp(14))
-        }
-        statusTextView = status
-        mainColumn.addView(status)
+            mainColumn.addView(SpaceView(0, dp(14)))
 
-        // Keypad
-        val rows = listOf(
-            listOf("1", "2", "3"),
-            listOf("4", "5", "6"),
-            listOf("7", "8", "9"),
-            listOf("CLR", "0", "⌫")
-        )
-        for (rowDigits in rows) {
-            val rowLayout = LinearLayout(context).apply {
+            // 4 PIN Dots
+            val dotsRow = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
-                setPadding(0, dp(6), 0, dp(6))
             }
-            rowDigits.forEachIndexed { idx, label ->
-                val isAction = label == "CLR" || label == "⌫"
-                val btn = createKeypadButton(label, isAction) {
-                    handleKeyPress(label)
+            repeat(4) { index ->
+                val dot = View(context).apply {
+                    layoutParams = LinearLayout.LayoutParams(dp(16), dp(16)).apply {
+                        if (index > 0) marginStart = dp(18)
+                    }
                 }
-                val lp = LinearLayout.LayoutParams(dp(68), dp(68)).apply {
-                    if (idx > 0) marginStart = dp(24)
+                dotViews.add(dot)
+                dotsRow.addView(dot)
+            }
+            mainColumn.addView(dotsRow)
+
+            val status = TextView(context).apply {
+                text = " "
+                setTextColor(Color.parseColor("#94A3B8"))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                gravity = Gravity.CENTER
+                setPadding(0, dp(10), 0, dp(14))
+            }
+            statusTextView = status
+            mainColumn.addView(status)
+
+            // Keypad
+            val rows = listOf(
+                listOf("1", "2", "3"),
+                listOf("4", "5", "6"),
+                listOf("7", "8", "9"),
+                listOf("CLR", "0", "⌫")
+            )
+            for (rowDigits in rows) {
+                val rowLayout = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER
+                    setPadding(0, dp(6), 0, dp(6))
                 }
-                rowLayout.addView(btn, lp)
+                rowDigits.forEachIndexed { idx, label ->
+                    val isAction = label == "CLR" || label == "⌫"
+                    val btn = createKeypadButton(label, isAction) {
+                        handleKeyPress(label)
+                    }
+                    val lp = LinearLayout.LayoutParams(dp(68), dp(68)).apply {
+                        if (idx > 0) marginStart = dp(24)
+                    }
+                    rowLayout.addView(btn, lp)
+                }
+                mainColumn.addView(rowLayout)
             }
-            mainColumn.addView(rowLayout)
+        } else {
+            mainColumn.addView(SpaceView(0, dp(60)))
+            val fpOnlyPrompt = TextView(context).apply {
+                text = "Use your fingerprint to unlock"
+                setTextColor(Color.parseColor("#CBD5E1"))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                gravity = Gravity.CENTER
+            }
+            mainColumn.addView(fpOnlyPrompt)
+            mainColumn.addView(SpaceView(0, dp(40)))
         }
 
-        mainColumn.addView(SpaceView(0, dp(16)))
+        if (showFingerprint) {
+            mainColumn.addView(SpaceView(0, dp(16)))
 
-        // Front Fingerprint Scanner Button
-        val fpButton = FrameLayout(context).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(70), dp(70))
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#331D4ED8"))
-                setStroke(dp(2), Color.parseColor("#60A5FA"))
+            // Front Fingerprint Scanner Button
+            val fpButton = FrameLayout(context).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(70), dp(70))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.parseColor("#331D4ED8"))
+                    setStroke(dp(2), Color.parseColor("#60A5FA"))
+                }
+                setOnClickListener {
+                    onRequestBiometricActivity(currentMode, currentLockedPackage)
+                }
             }
-            setOnClickListener {
-                onRequestBiometricActivity(currentMode, currentLockedPackage)
+            val fpIcon = ImageView(context).apply {
+                setImageResource(R.drawable.ic_fingerprint)
+                layoutParams = FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER)
             }
-        }
-        val fpIcon = ImageView(context).apply {
-            setImageResource(R.drawable.ic_fingerprint)
-            layoutParams = FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER)
-        }
-        fpButton.addView(fpIcon)
-        mainColumn.addView(fpButton)
+            fpButton.addView(fpIcon)
+            mainColumn.addView(fpButton)
 
-        val fpLabel = TextView(context).apply {
-            text = "Tap to verify fingerprint"
-            setTextColor(Color.parseColor("#93C5FD"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, 0)
+            val fpLabel = TextView(context).apply {
+                text = "Tap to verify fingerprint"
+                setTextColor(Color.parseColor("#93C5FD"))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                gravity = Gravity.CENTER
+                setPadding(0, dp(8), 0, 0)
+            }
+            mainColumn.addView(fpLabel)
         }
-        mainColumn.addView(fpLabel)
 
         root.addView(
             mainColumn,

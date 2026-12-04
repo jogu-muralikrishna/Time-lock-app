@@ -71,6 +71,8 @@ fun VaultScreen(
     screenLockEnabled: Boolean,
     appLockEnabled: Boolean,
     autoPromptBiometric: Boolean,
+    fingerprintEnabled: Boolean,
+    fingerprintOnlyMode: Boolean,
     permissionPromptDismissed: Boolean,
     permissionState: PermissionState,
     installedApps: List<InstalledAppInfo>,
@@ -82,6 +84,8 @@ fun VaultScreen(
     onToggleScreenLock: (Boolean) -> Unit,
     onToggleAppLock: (Boolean) -> Unit,
     onToggleAutoPromptBiometric: (Boolean) -> Unit,
+    onToggleFingerprintEnabled: (Boolean) -> Unit,
+    onToggleFingerprintOnlyMode: (Boolean) -> Unit,
     onToggleAppPackage: (String, Boolean) -> Unit,
     onRequestOverlayPermission: () -> Unit,
     onRequestUsagePermission: () -> Unit,
@@ -240,12 +244,16 @@ fun VaultScreen(
                 screenLockEnabled = screenLockEnabled,
                 appLockEnabled = appLockEnabled,
                 autoPromptBiometric = autoPromptBiometric,
+                fingerprintEnabled = fingerprintEnabled,
+                fingerprintOnlyMode = fingerprintOnlyMode,
                 permissionState = permissionState,
                 onToggle24Hour = onToggle24Hour,
                 onToggleAutoLock = onToggleAutoLock,
                 onToggleScreenLock = onToggleScreenLock,
                 onToggleAppLock = onToggleAppLock,
                 onToggleAutoPromptBiometric = onToggleAutoPromptBiometric,
+                onToggleFingerprintEnabled = onToggleFingerprintEnabled,
+                onToggleFingerprintOnlyMode = onToggleFingerprintOnlyMode,
                 onRequestOverlayPermission = onRequestOverlayPermission,
                 onRequestUsagePermission = onRequestUsagePermission,
                 onRequestNotificationPermission = onRequestNotificationPermission,
@@ -277,12 +285,16 @@ private fun ProtectionTab(
     screenLockEnabled: Boolean,
     appLockEnabled: Boolean,
     autoPromptBiometric: Boolean,
+    fingerprintEnabled: Boolean,
+    fingerprintOnlyMode: Boolean,
     permissionState: PermissionState,
     onToggle24Hour: (Boolean) -> Unit,
     onToggleAutoLock: (Boolean) -> Unit,
     onToggleScreenLock: (Boolean) -> Unit,
     onToggleAppLock: (Boolean) -> Unit,
     onToggleAutoPromptBiometric: (Boolean) -> Unit,
+    onToggleFingerprintEnabled: (Boolean) -> Unit,
+    onToggleFingerprintOnlyMode: (Boolean) -> Unit,
     onRequestOverlayPermission: () -> Unit,
     onRequestUsagePermission: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
@@ -327,6 +339,20 @@ private fun ProtectionTab(
                     subtitle = "Require Time PIN or Fingerprint for selected apps",
                     checked = appLockEnabled,
                     onCheckedChange = onToggleAppLock
+                )
+
+                SettingToggleRow(
+                    title = "Enable Fingerprint Unlock",
+                    subtitle = "Allow unlocking with your phone's enrolled fingerprint",
+                    checked = fingerprintEnabled,
+                    onCheckedChange = onToggleFingerprintEnabled
+                )
+
+                SettingToggleRow(
+                    title = "Fingerprint-Only Mode",
+                    subtitle = "Hide PIN keypad and show only Fingerprint (when enrolled)",
+                    checked = fingerprintOnlyMode,
+                    onCheckedChange = onToggleFingerprintOnlyMode
                 )
 
                 SettingToggleRow(

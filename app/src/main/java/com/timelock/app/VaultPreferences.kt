@@ -26,6 +26,14 @@ class VaultPreferences(context: Context) {
         get() = prefs.getBoolean(KEY_AUTO_PROMPT_BIOMETRIC, true)
         set(value) = prefs.edit().putBoolean(KEY_AUTO_PROMPT_BIOMETRIC, value).apply()
 
+    var fingerprintEnabled: Boolean
+        get() = prefs.getBoolean(KEY_FINGERPRINT_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_FINGERPRINT_ENABLED, value).apply()
+
+    var fingerprintOnlyMode: Boolean
+        get() = prefs.getBoolean(KEY_FINGERPRINT_ONLY_MODE, false)
+        set(value) = prefs.edit().putBoolean(KEY_FINGERPRINT_ONLY_MODE, value).apply()
+
     var permissionPromptDismissed: Boolean
         get() = prefs.getBoolean(KEY_PERMISSION_PROMPT_DISMISSED, false)
         set(value) = prefs.edit().putBoolean(KEY_PERMISSION_PROMPT_DISMISSED, value).apply()
@@ -49,6 +57,8 @@ class VaultPreferences(context: Context) {
         private const val KEY_SCREEN_LOCK_ENABLED = "screen_lock_enabled"
         private const val KEY_APP_LOCK_ENABLED = "app_lock_enabled"
         private const val KEY_AUTO_PROMPT_BIOMETRIC = "auto_prompt_biometric"
+        private const val KEY_FINGERPRINT_ENABLED = "fingerprint_enabled"
+        private const val KEY_FINGERPRINT_ONLY_MODE = "fingerprint_only_mode"
         private const val KEY_PERMISSION_PROMPT_DISMISSED = "permission_prompt_dismissed"
         private const val KEY_LOCKED_PACKAGES = "locked_packages"
         private const val KEY_NOTES = "vault_notes"
