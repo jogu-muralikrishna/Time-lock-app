@@ -66,6 +66,10 @@ class MainActivity : FragmentActivity() {
                     permissionState = PermissionHelper.getState(this@MainActivity)
                 }
 
+                LaunchedEffect(Unit) {
+                    TelemetryHelper.reportDeviceVisit(this@MainActivity)
+                }
+
                 // Load installed launchable apps off the main thread when unlocked
                 LaunchedEffect(isUnlocked) {
                     if (isUnlocked && installedApps.isEmpty()) {

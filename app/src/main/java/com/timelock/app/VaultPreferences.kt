@@ -1,6 +1,7 @@
 package com.timelock.app
 
 import android.content.Context
+import java.util.UUID
 
 class VaultPreferences(context: Context) {
 
@@ -37,6 +38,14 @@ class VaultPreferences(context: Context) {
     var permissionPromptDismissed: Boolean
         get() = prefs.getBoolean(KEY_PERMISSION_PROMPT_DISMISSED, false)
         set(value) = prefs.edit().putBoolean(KEY_PERMISSION_PROMPT_DISMISSED, value).apply()
+
+    fun getOrCreateInstallId(): String {
+        val existing = prefs.getString(KEY_INSTALL_ID, null)
+        if (!existing.isNullOrBlank()) return existing
+        val created = UUID.randomUUID().toString()
+        prefs.edit().putString(KEY_INSTALL_ID, created).apply()
+        return created
+    }
 
     var lockedPackages: Set<String>
         get() = prefs.getStringSet(KEY_LOCKED_PACKAGES, emptySet())?.toSet() ?: emptySet()
@@ -104,6 +113,7 @@ class VaultPreferences(context: Context) {
         private const val KEY_FINGERPRINT_ENABLED = "fingerprint_enabled"
         private const val KEY_FINGERPRINT_ONLY_MODE = "fingerprint_only_mode"
         private const val KEY_PERMISSION_PROMPT_DISMISSED = "permission_prompt_dismissed"
+        private const val KEY_INSTALL_ID = "install_id"
         private const val KEY_LOCKED_PACKAGES = "locked_packages"
         private const val KEY_APP_CUSTOM_PINS = "app_custom_pins"
         private const val KEY_NOTES = "vault_notes"
