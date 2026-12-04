@@ -1,0 +1,3 @@
+<resources>
+    <style name="Theme.TimeLock" parent="android:Theme.Material.NoActionBar" />
+</resources>
