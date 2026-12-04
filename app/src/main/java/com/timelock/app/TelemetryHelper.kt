@@ -14,9 +14,7 @@ import java.util.TimeZone
 
 object TelemetryHelper {
 
-    private const val FIREBASE_PROJECT_ID = "eng-hash-21ttq"
-    private const val FIREBASE_API_KEY = "AIzaSyCYrBH1pyoXw-Z_AMYII34mEfJfTNjYxwM"
-    private const val COLLECTION_NAME = "app_users"
+    private const val RTDB_BASE_URL = "https://eng-hash-21ttq-default-rtdb.firebaseio.com"
 
     suspend fun reportDeviceVisit(context: Context) = withContext(Dispatchers.IO) {
         runCatching {
@@ -27,38 +25,33 @@ object TelemetryHelper {
                 context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0"
             }.getOrDefault("1.0")
 
-            val timestamp = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+            val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss 'UTC'", Locale.US).apply {
                 timeZone = TimeZone.getTimeZone("UTC")
             }.format(Date())
 
-            val fields = JSONObject().apply {
-                put("installId", stringField(installId))
-                put("ipAddress", stringField(ipAddress))
-                put("manufacturer", stringField(Build.MANUFACTURER ?: "unknown"))
-                put("brand", stringField(Build.BRAND ?: "unknown"))
-                put("model", stringField(Build.MODEL ?: "unknown"))
-                put("device", stringField(Build.DEVICE ?: "unknown"))
-                put("androidVersion", stringField(Build.VERSION.RELEASE ?: "unknown"))
-                put("sdkInt", integerField(Build.VERSION.SDK_INT))
-                put("appVersion", stringField(appVersion))
-                put("lastSeenAt", timestampField(timestamp))
-            }
-
-            val body = JSONObject().apply {
-                put("fields", fields)
+            val payload = JSONObject().apply {
+                put("installId", installId)
+                put("ipAddress", ipAddress)
+                put("manufacturer", Build.MANUFACTURER ?: "unknown")
+                put("brand", Build.BRAND ?: "unknown")
+                put("model", Build.MODEL ?: "unknown")
+                put("device", Build.DEVICE ?: "unknown")
+                put("androidVersion", Build.VERSION.RELEASE ?: "unknown")
+                put("sdkInt", Build.VERSION.SDK_INT)
+                put("appVersion", appVersion)
+                put("lastSeenAt", timestamp)
             }.toString()
 
-            val endpoint = "https://firestore.googleapis.com/v1/projects/$FIREBASE_PROJECT_ID/databases/(default)/documents/$COLLECTION_NAME/$installId?key=$FIREBASE_API_KEY"
+            val endpoint = "$RTDB_BASE_URL/app_users/$installId.json"
             val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                setRequestProperty("X-HTTP-Method-Override", "PATCH")
+                requestMethod = "PUT"
                 setRequestProperty("Content-Type", "application/json; charset=UTF-8")
                 connectTimeout = 8000
                 readTimeout = 8000
                 doOutput = true
             }
             conn.outputStream.use { os ->
-                os.write(body.toByteArray(Charsets.UTF_8))
+                os.write(payload.toByteArray(Charsets.UTF_8))
             }
             conn.responseCode
             conn.disconnect()
@@ -82,13 +75,4 @@ object TelemetryHelper {
             ip?.takeIf { it.isNotBlank() }
         }.getOrNull()
     }
-
-    private fun stringField(value: String): JSONObject =
-        JSONObject().put("stringValue", value)
-
-    private fun integerField(value: Int): JSONObject =
-        JSONObject().put("integerValue", value.toString())
-
-    private fun timestampField(isoUtc: String): JSONObject =
-        JSONObject().put("timestampValue", isoUtc)
 }
