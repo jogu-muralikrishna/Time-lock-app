@@ -1,5 +1,9 @@
 package com.timelock.app
 
+import android.media.MediaPlayer
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,9 +29,12 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Notes
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -41,18 +48,22 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun VaultScreen(
@@ -240,8 +252,14 @@ fun VaultScreen(
             Tab(
                 selected = selectedTab == 2,
                 onClick = { selectedTab = 2 },
-                text = { Text("Vault", fontSize = 13.sp) },
+                text = { Text("Vault", fontSize = 12.sp) },
                 icon = { Icon(Icons.Rounded.Notes, contentDescription = null, modifier = Modifier.size(18.dp)) }
+            )
+            Tab(
+                selected = selectedTab == 3,
+                onClick = { selectedTab = 3 },
+                text = { Text("Ringtone", fontSize = 12.sp) },
+                icon = { Icon(Icons.Rounded.MusicNote, contentDescription = null, modifier = Modifier.size(18.dp)) }
             )
         }
 
@@ -284,6 +302,7 @@ fun VaultScreen(
                 notes = notes,
                 onNotesChange = onNotesChange
             )
+            3 -> RingtoneTab()
         }
     }
 }
@@ -812,6 +831,242 @@ private fun SetCustomPinDialog(
             }
         }
     )
+}
+
+@Composable
+private fun RingtoneTab() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var selectedUri by remember { mutableStateOf<Uri?>(null) }
+    var clipTitle by remember { mutableStateOf("TimeLock_Ringtone") }
+    var durationMs by remember { mutableStateOf(30_000L) }
+    var trimRange by remember { mutableStateOf(0f..30f) }
+    var isPlaying by remember { mutableStateOf(false) }
+    var isSaving by remember { mutableStateOf(false) }
+    var statusMessage by remember { mutableStateOf<String?>(null) }
+    var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+
+    fun stopPlayback() {
+        runCatching {
+            mediaPlayer?.stop()
+            mediaPlayer?.release()
+        }
+        mediaPlayer = null
+        isPlaying = false
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { stopPlayback() }
+    }
+
+    LaunchedEffect(isPlaying, trimRange) {
+        while (isPlaying) {
+            val mp = mediaPlayer ?: break
+            val endMs = (trimRange.endInclusive * 1000f).toInt()
+            if (runCatching { mp.currentPosition >= endMs }.getOrDefault(true)) {
+                stopPlayback()
+                break
+            }
+            delay(200L)
+        }
+    }
+
+    val pickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            stopPlayback()
+            selectedUri = uri
+            val info = RingtoneHelper.readAudioInfo(context, uri)
+            clipTitle = info.title
+            durationMs = info.durationMs
+            val totalSec = (info.durationMs / 1000f).coerceAtLeast(2f)
+            trimRange = 0f..totalSec.coerceAtMost(30f)
+            statusMessage = null
+        }
+    }
+
+    fun formatSec(sec: Float): String {
+        val total = sec.toInt().coerceAtLeast(0)
+        val m = total / 60
+        val s = total % 60
+        return "%d:%02d".format(m, s)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF131C31)),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Ringtone Cutter & Setter",
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Pick any downloaded audio (MP3/M4A) or video reel (MP4), cut the exact part you want, and set it as your mobile ringtone.",
+                    color = Color(0xFF94A3B8),
+                    fontSize = 12.sp
+                )
+
+                Button(
+                    onClick = { pickerLauncher.launch(arrayOf("audio/*", "video/*")) },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (selectedUri == null) "Choose Audio or Video File" else "Change File")
+                }
+            }
+        }
+
+        if (selectedUri != null) {
+            val totalSeconds = (durationMs / 1000f).coerceAtLeast(2f)
+
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF131C31)),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OutlinedTextField(
+                        value = clipTitle,
+                        onValueChange = { clipTitle = it },
+                        label = { Text("Ringtone Name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedBorderColor = Color(0xFF60A5FA),
+                            unfocusedBorderColor = Color(0xFF334155)
+                        )
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Start: ${formatSec(trimRange.start)}",
+                            color = Color(0xFF93C5FD),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            text = "End: ${formatSec(trimRange.endInclusive)} / ${formatSec(totalSeconds)}",
+                            color = Color(0xFF93C5FD),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+
+                    RangeSlider(
+                        value = trimRange,
+                        onValueChange = { range ->
+                            if (range.endInclusive - range.start >= 1f) {
+                                trimRange = range
+                            }
+                        },
+                        valueRange = 0f..totalSeconds
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                if (isPlaying) {
+                                    stopPlayback()
+                                } else {
+                                    runCatching {
+                                        val mp = MediaPlayer().apply {
+                                            setDataSource(context, selectedUri!!)
+                                            prepare()
+                                            seekTo((trimRange.start * 1000f).toInt())
+                                            start()
+                                        }
+                                        mediaPlayer = mp
+                                        isPlaying = true
+                                    }.onFailure {
+                                        statusMessage = "Preview error: ${it.message}"
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isPlaying) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(if (isPlaying) "Stop" else "Preview")
+                        }
+
+                        Button(
+                            onClick = {
+                                if (!RingtoneHelper.canWriteSettings(context)) {
+                                    statusMessage = "Allow 'Modify system settings' and tap Set Ringtone again"
+                                    context.startActivity(RingtoneHelper.writeSettingsIntent(context))
+                                } else {
+                                    isSaving = true
+                                    statusMessage = null
+                                    scope.launch {
+                                        val result = RingtoneHelper.trimAndSetRingtone(
+                                            context = context,
+                                            sourceUri = selectedUri!!,
+                                            ringtoneName = clipTitle,
+                                            startMs = (trimRange.start * 1000f).toLong(),
+                                            endMs = (trimRange.endInclusive * 1000f).toLong()
+                                        )
+                                        isSaving = false
+                                        statusMessage = result.getOrElse { "Failed: ${it.message}" }
+                                    }
+                                }
+                            },
+                            enabled = !isSaving,
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(if (isSaving) "Saving..." else "Set Ringtone")
+                        }
+                    }
+
+                    if (statusMessage != null) {
+                        Text(
+                            text = statusMessage!!,
+                            color = if (statusMessage!!.contains("success", ignoreCase = true)) {
+                                Color(0xFF34D399)
+                            } else {
+                                Color(0xFFFBBF24)
+                            },
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
