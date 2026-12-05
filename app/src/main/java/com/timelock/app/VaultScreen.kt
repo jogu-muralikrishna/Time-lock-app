@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -70,6 +71,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -317,6 +319,9 @@ private fun WallpaperCard() {
     val prefs = remember { VaultPreferences(context) }
     var hasCustomWallpaper by remember { mutableStateOf(prefs.loadLockWallpaperBitmap(context) != null) }
     var wallpaperStatus by remember { mutableStateOf<String?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+    var isSearching by remember { mutableStateOf(false) }
+    var onlineResults by remember { mutableStateOf<List<OnlineWallpaperItem>>(emptyList()) }
 
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -346,7 +351,7 @@ private fun WallpaperCard() {
                 fontWeight = FontWeight.SemiBold
             )
             Text(
-                text = if (hasCustomWallpaper) "Custom wallpaper active on lock screen" else "Using default dark background",
+                text = if (hasCustomWallpaper) "Custom wallpaper active on lock screen" else "Pick from mobile or search online by name",
                 color = Color(0xFF94A3B8),
                 fontSize = 12.sp
             )
@@ -361,7 +366,7 @@ private fun WallpaperCard() {
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Choose Wallpaper", fontSize = 12.sp)
+                    Text("From Mobile", fontSize = 12.sp)
                 }
 
                 if (hasCustomWallpaper) {
@@ -374,6 +379,92 @@ private fun WallpaperCard() {
                         shape = RoundedCornerShape(10.dp)
                     ) {
                         Text("Reset", fontSize = 12.sp)
+                    }
+                }
+            }
+
+            // Online Search by Name (Free Wikimedia Commons API)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("Search online (nature, car, space...)", fontSize = 12.sp) },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        focusedBorderColor = Color(0xFF60A5FA),
+                        unfocusedBorderColor = Color(0xFF334155)
+                    )
+                )
+                Button(
+                    onClick = {
+                        isSearching = true
+                        wallpaperStatus = null
+                        scope.launch {
+                            val res = WallpaperSearchHelper.searchWallpapers(searchQuery)
+                            isSearching = false
+                            res.onSuccess { list ->
+                                onlineResults = list
+                                if (list.isEmpty()) wallpaperStatus = "No images found for '$searchQuery'"
+                            }.onFailure {
+                                wallpaperStatus = "Search failed: ${it.message}"
+                            }
+                        }
+                    },
+                    enabled = !isSearching,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1D4ED8)),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(if (isSearching) "..." else "Search", fontSize = 12.sp)
+                }
+            }
+
+            if (onlineResults.isNotEmpty()) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(onlineResults, key = { it.fullUrl }) { item ->
+                        var thumbBitmap by remember(item.thumbUrl) { mutableStateOf<android.graphics.Bitmap?>(null) }
+                        LaunchedEffect(item.thumbUrl) {
+                            thumbBitmap = WallpaperSearchHelper.loadBitmap(item.thumbUrl)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(width = 86.dp, height = 130.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0xFF1E293B))
+                                .clickable {
+                                    scope.launch {
+                                        wallpaperStatus = "Applying wallpaper..."
+                                        val ok = withContext(Dispatchers.IO) {
+                                            prefs.saveLockWallpaperFromUrl(context, item.fullUrl)
+                                        }
+                                        hasCustomWallpaper = ok
+                                        wallpaperStatus = if (ok) "Online wallpaper applied!" else "Failed to download image"
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (thumbBitmap != null) {
+                                Image(
+                                    bitmap = thumbBitmap!!.asImageBitmap(),
+                                    contentDescription = item.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    color = Color(0xFF60A5FA),
+                                    strokeWidth = 2.dp
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -949,6 +1040,8 @@ private fun RingtoneTab() {
     var trimRange by remember { mutableStateOf(0f..30f) }
     var isPlaying by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
+    var isDownloadingUrl by remember { mutableStateOf(false) }
+    var directUrl by remember { mutableStateOf("") }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
 
@@ -1034,6 +1127,70 @@ private fun RingtoneTab() {
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(if (selectedUri == null) "Choose Audio or Video File" else "Change File")
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = directUrl,
+                        onValueChange = { directUrl = it },
+                        placeholder = { Text("Or paste direct .mp3 / .mp4 URL", fontSize = 12.sp) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedBorderColor = Color(0xFF60A5FA),
+                            unfocusedBorderColor = Color(0xFF334155)
+                        )
+                    )
+                    Button(
+                        onClick = {
+                            val trimmed = directUrl.trim()
+                            if (trimmed.isNotBlank()) {
+                                stopPlayback()
+                                isDownloadingUrl = true
+                                statusMessage = null
+                                scope.launch {
+                                    val downloadedUri = withContext(Dispatchers.IO) {
+                                        runCatching {
+                                            val dest = java.io.File(context.cacheDir, "ringtone_download.tmp")
+                                            val conn = (java.net.URL(trimmed).openConnection() as java.net.HttpURLConnection).apply {
+                                                requestMethod = "GET"
+                                                connectTimeout = 10000
+                                                readTimeout = 15000
+                                            }
+                                            conn.inputStream.use { input ->
+                                                dest.outputStream().use { out -> input.copyTo(out) }
+                                            }
+                                            conn.disconnect()
+                                            Uri.fromFile(dest)
+                                        }.getOrNull()
+                                    }
+                                    isDownloadingUrl = false
+                                    if (downloadedUri != null) {
+                                        selectedUri = downloadedUri
+                                        val info = RingtoneHelper.readAudioInfo(context, downloadedUri)
+                                        clipTitle = info.title
+                                        durationMs = info.durationMs
+                                        val totalSec = (info.durationMs / 1000f).coerceAtLeast(2f)
+                                        trimRange = 0f..totalSec.coerceAtMost(30f)
+                                    } else {
+                                        statusMessage = "Could not load direct audio/video URL"
+                                    }
+                                }
+                            }
+                        },
+                        enabled = !isDownloadingUrl,
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1D4ED8)),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text(if (isDownloadingUrl) "..." else "Load", fontSize = 12.sp)
+                    }
                 }
             }
         }

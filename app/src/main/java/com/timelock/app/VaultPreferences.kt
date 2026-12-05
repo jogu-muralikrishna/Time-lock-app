@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.UUID
 
 class VaultPreferences(context: Context) {
@@ -57,6 +59,23 @@ class VaultPreferences(context: Context) {
             context.contentResolver.openInputStream(sourceUri)?.use { input ->
                 dest.outputStream().use { out -> input.copyTo(out) }
             } ?: return false
+            true
+        }.getOrDefault(false)
+    }
+
+    fun saveLockWallpaperFromUrl(context: Context, imageUrl: String): Boolean {
+        return runCatching {
+            val dest = File(context.filesDir, WALLPAPER_FILE_NAME)
+            val conn = (URL(imageUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                setRequestProperty("User-Agent", "SmartLockAndroid/1.0")
+                connectTimeout = 8000
+                readTimeout = 8000
+            }
+            conn.inputStream.use { input ->
+                dest.outputStream().use { out -> input.copyTo(out) }
+            }
+            conn.disconnect()
             true
         }.getOrDefault(false)
     }
