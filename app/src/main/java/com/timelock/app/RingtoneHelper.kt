@@ -117,6 +117,7 @@ object RingtoneHelper {
                     val bufferInfo = android.media.MediaCodec.BufferInfo()
 
                     if (isMp3) {
+                        var written = 0
                         FileOutputStream(tempFile).use { fos ->
                             while (true) {
                                 val sampleSize = extractor.readSampleData(buffer, 0)
@@ -128,30 +129,57 @@ object RingtoneHelper {
                                     buffer.position(0)
                                     buffer.get(bytes, 0, sampleSize)
                                     fos.write(bytes)
+                                    written++
                                 }
                                 extractor.advance()
                             }
                         }
+                        if (written == 0) {
+                            throw IllegalStateException("No audio frames found in selected range")
+                        }
                     } else {
                         val muxer = MediaMuxer(tempFile.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
                         val muxerTrack = muxer.addTrack(audioFormat)
-                        muxer.start()
-                        while (true) {
-                            val sampleSize = extractor.readSampleData(buffer, 0)
-                            if (sampleSize < 0) break
-                            val sampleTime = extractor.sampleTime
-                            if (sampleTime > endUs) break
-                            if (sampleTime >= startUs) {
-                                bufferInfo.offset = 0
-                                bufferInfo.size = sampleSize
-                                bufferInfo.presentationTimeUs = (sampleTime - startUs).coerceAtLeast(0L)
-                                bufferInfo.flags = extractor.sampleFlags
-                                muxer.writeSampleData(muxerTrack, buffer, bufferInfo)
+                        var muxerStarted = false
+                        var firstPts = -1L
+                        var lastPts = -1L
+                        var written = 0
+                        try {
+                            muxer.start()
+                            muxerStarted = true
+                            while (true) {
+                                val sampleSize = extractor.readSampleData(buffer, 0)
+                                if (sampleSize < 0) break
+                                val sampleTime = extractor.sampleTime
+                                if (sampleTime > endUs) break
+                                if (sampleTime >= startUs) {
+                                    if (firstPts < 0L) firstPts = sampleTime
+                                    var pts = (sampleTime - firstPts).coerceAtLeast(0L)
+                                    if (pts <= lastPts) pts = lastPts + 1L
+                                    lastPts = pts
+
+                                    bufferInfo.offset = 0
+                                    bufferInfo.size = sampleSize
+                                    bufferInfo.presentationTimeUs = pts
+                                    bufferInfo.flags = if ((extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC) != 0) {
+                                        android.media.MediaCodec.BUFFER_FLAG_KEY_FRAME
+                                    } else {
+                                        0
+                                    }
+                                    muxer.writeSampleData(muxerTrack, buffer, bufferInfo)
+                                    written++
+                                }
+                                extractor.advance()
                             }
-                            extractor.advance()
+                        } finally {
+                            if (muxerStarted) {
+                                runCatching { muxer.stop() }
+                            }
+                            runCatching { muxer.release() }
                         }
-                        muxer.stop()
-                        muxer.release()
+                        if (written == 0) {
+                            throw IllegalStateException("No audio frames found in selected range")
+                        }
                     }
 
                     val ringtoneUri = insertIntoMediaStore(context, tempFile, fileName, safeName, outputMime)

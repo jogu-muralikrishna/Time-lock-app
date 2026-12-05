@@ -14,12 +14,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -69,6 +71,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import com.startapp.sdk.ads.banner.Banner
+import com.startapp.sdk.ads.banner.BannerListener
+import com.startapp.sdk.adsbase.StartAppAd
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -173,7 +177,7 @@ fun VaultScreen(
                 )
                 Column {
                     Text(
-                        text = "Smart Lock",
+                        text = "Settings",
                         color = Color.White,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.SemiBold
@@ -321,16 +325,51 @@ fun VaultScreen(
 
 @Composable
 private fun StartIoBanner() {
-    AndroidView(
-        factory = { ctx ->
-            Banner(ctx).apply {
-                runCatching { loadAd() }
-            }
-        },
+    var adStatus by remember { mutableStateOf<String?>(null) }
+
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(54.dp)
-    )
+            .wrapContentHeight(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        if (adStatus != null) {
+            Text(
+                text = adStatus!!,
+                color = Color(0xFF64748B),
+                fontSize = 10.sp
+            )
+        }
+        AndroidView(
+            factory = { ctx ->
+                Banner(
+                    ctx,
+                    object : BannerListener {
+                        override fun onReceiveAd(banner: android.view.View?) {
+                            adStatus = null
+                        }
+
+                        override fun onFailedToReceiveAd(banner: android.view.View?) {
+                            adStatus = "Ad pending store verification"
+                        }
+
+                        override fun onImpression(banner: android.view.View?) = Unit
+
+                        override fun onClick(banner: android.view.View?) = Unit
+                    }
+                ).apply {
+                    runCatching {
+                        loadAd(320, 50)
+                        showBanner()
+                    }
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 50.dp)
+                .wrapContentHeight()
+        )
+    }
 }
 
 @Composable
@@ -1420,11 +1459,23 @@ private fun VaultNotesTab(
     notes: String,
     onNotesChange: (String) -> Unit
 ) {
+    val context = LocalContext.current
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(20.dp)
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        OutlinedButton(
+            onClick = {
+                runCatching { StartAppAd.showAd(context) }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Text("Support App (Show Ad)")
+        }
+
         Card(
             colors = CardDefaults.cardColors(containerColor = Color(0xFF131C31)),
             shape = RoundedCornerShape(16.dp),
