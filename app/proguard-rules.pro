@@ -1,4 +1,6 @@
 -keep class com.startapp.** { *; }
 -dontwarn com.startapp.**
+-keep class com.google.android.gms.ads.identifier.** { *; }
+-dontwarn com.google.android.gms.**
 -keepattributes *Annotation*
 -keepclassmembers class com.timelock.app.** { *; }
