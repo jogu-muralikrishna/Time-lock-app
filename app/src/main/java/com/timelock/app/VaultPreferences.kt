@@ -45,6 +45,10 @@ class VaultPreferences(context: Context) {
         get() = prefs.getBoolean(KEY_PERMISSION_PROMPT_DISMISSED, false)
         set(value) = prefs.edit().putBoolean(KEY_PERMISSION_PROMPT_DISMISSED, value).apply()
 
+    var lastSeenReleaseDate: String
+        get() = prefs.getString(KEY_LAST_RELEASE_DATE, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_LAST_RELEASE_DATE, value).apply()
+
     fun getOrCreateInstallId(): String {
         val existing = prefs.getString(KEY_INSTALL_ID, null)
         if (!existing.isNullOrBlank()) return existing
@@ -159,6 +163,7 @@ class VaultPreferences(context: Context) {
         private const val KEY_HIDE_FINGERPRINT = "hide_fingerprint"
         private const val KEY_FINGERPRINT_ONLY_MODE = "fingerprint_only_mode"
         private const val KEY_PERMISSION_PROMPT_DISMISSED = "permission_prompt_dismissed"
+        private const val KEY_LAST_RELEASE_DATE = "last_release_date"
         private const val KEY_INSTALL_ID = "install_id"
         private const val WALLPAPER_FILE_NAME = "lock_wallpaper.jpg"
         private const val KEY_LOCKED_PACKAGES = "locked_packages"

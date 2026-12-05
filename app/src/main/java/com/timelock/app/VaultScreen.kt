@@ -1151,7 +1151,10 @@ private fun RingtoneTab() {
                     Button(
                         onClick = {
                             val trimmed = directUrl.trim()
-                            if (trimmed.isNotBlank()) {
+                            val lower = trimmed.lowercase()
+                            if (lower.contains("youtube.com") || lower.contains("youtu.be") || lower.contains("instagram.com")) {
+                                statusMessage = "YouTube/Instagram webpage links cannot be downloaded directly. Save the audio/video to your phone first, then tap Choose Audio or Video File."
+                            } else if (trimmed.isNotBlank()) {
                                 stopPlayback()
                                 isDownloadingUrl = true
                                 statusMessage = null

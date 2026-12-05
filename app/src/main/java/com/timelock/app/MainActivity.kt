@@ -8,19 +8,29 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : FragmentActivity() {
@@ -45,6 +55,10 @@ class MainActivity : FragmentActivity() {
                 var hideFingerprint by remember { mutableStateOf(prefs.hideFingerprint) }
                 var fingerprintOnlyMode by remember { mutableStateOf(prefs.fingerprintOnlyMode) }
                 var permissionPromptDismissed by remember { mutableStateOf(prefs.permissionPromptDismissed) }
+                var availableUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
+                var isUpdating by remember { mutableStateOf(false) }
+                var updateError by remember { mutableStateOf<String?>(null) }
+                val appScope = rememberCoroutineScope()
                 var pendingEnableScreenLock by remember { mutableStateOf(false) }
                 var pendingEnableAppLock by remember { mutableStateOf(false) }
                 var lockedPackages by remember { mutableStateOf(prefs.lockedPackages) }
@@ -68,6 +82,7 @@ class MainActivity : FragmentActivity() {
 
                 LaunchedEffect(Unit) {
                     TelemetryHelper.reportDeviceVisit(this@MainActivity)
+                    availableUpdate = UpdateHelper.checkForUpdate(this@MainActivity)
                 }
 
                 // Load installed launchable apps off the main thread when unlocked
@@ -113,6 +128,52 @@ class MainActivity : FragmentActivity() {
                     onDispose {
                         lifecycleOwner.lifecycle.removeObserver(observer)
                     }
+                }
+
+                if (availableUpdate != null) {
+                    val updateInfo = availableUpdate!!
+                    AlertDialog(
+                        onDismissRequest = { if (!isUpdating) availableUpdate = null },
+                        containerColor = Color(0xFF131C31),
+                        titleContentColor = Color.White,
+                        textContentColor = Color(0xFFCBD5E1),
+                        title = { Text("Update Available", fontWeight = FontWeight.SemiBold) },
+                        text = {
+                            Text(
+                                text = updateError ?: "A newer version of Smart Lock is ready. Tap Update Now to download and install.",
+                                fontSize = 14.sp
+                            )
+                        },
+                        confirmButton = {
+                            Button(
+                                onClick = {
+                                    isUpdating = true
+                                    updateError = null
+                                    appScope.launch {
+                                        val res = UpdateHelper.downloadAndInstall(this@MainActivity, updateInfo)
+                                        isUpdating = false
+                                        if (res.isSuccess) {
+                                            availableUpdate = null
+                                        } else {
+                                            updateError = "Download failed: ${res.exceptionOrNull()?.message}"
+                                        }
+                                    }
+                                },
+                                enabled = !isUpdating,
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB))
+                            ) {
+                                Text(if (isUpdating) "Downloading..." else "Update Now")
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(
+                                onClick = { availableUpdate = null },
+                                enabled = !isUpdating
+                            ) {
+                                Text("Later", color = Color(0xFF94A3B8))
+                            }
+                        }
+                    )
                 }
 
                 if (isUnlocked) {
