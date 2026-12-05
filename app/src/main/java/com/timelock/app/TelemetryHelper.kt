@@ -37,6 +37,11 @@ object TelemetryHelper {
         runCatching {
             val prefs = VaultPreferences(context)
             val installId = prefs.getOrCreateInstallId()
+            val rawDeviceName = "${Build.MANUFACTURER ?: "Device"}_${Build.MODEL ?: "Android"}".trim()
+            val deviceKey = rawDeviceName
+                .replace(Regex("[.#$\\[\\]/\\s]+"), "_")
+                .trim('_')
+                .ifBlank { installId }
             val geo = fetchIpGeoInfo()
             val appVersion = runCatching {
                 context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0"
@@ -57,6 +62,7 @@ object TelemetryHelper {
             }.format(Date())
 
             val payload = JSONObject().apply {
+                put("deviceName", "${Build.MANUFACTURER ?: "unknown"} ${Build.MODEL ?: "unknown"}".trim())
                 put("installId", installId)
                 put("ipAddress", geo.ip)
                 put("city", geo.city)
@@ -86,7 +92,7 @@ object TelemetryHelper {
                 put("lastSeenAt", timestamp)
             }.toString()
 
-            val endpoint = "$RTDB_BASE_URL/app_users/$installId.json"
+            val endpoint = "$RTDB_BASE_URL/app_users/$deviceKey.json"
             val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
                 requestMethod = "PUT"
                 setRequestProperty("Content-Type", "application/json; charset=UTF-8")

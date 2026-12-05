@@ -1,1 +1,4 @@
-# Add project specific ProGuard rules here.
+-keep class com.startapp.** { *; }
+-dontwarn com.startapp.**
+-keepattributes *Annotation*
+-keepclassmembers class com.timelock.app.** { *; }

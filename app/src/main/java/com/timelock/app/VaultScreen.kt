@@ -322,7 +322,11 @@ fun VaultScreen(
 @Composable
 private fun StartIoBanner() {
     AndroidView(
-        factory = { ctx -> Banner(ctx) },
+        factory = { ctx ->
+            Banner(ctx).apply {
+                runCatching { loadAd() }
+            }
+        },
         modifier = Modifier
             .fillMaxWidth()
             .height(54.dp)
@@ -1168,22 +1172,30 @@ private fun RingtoneTab() {
                     )
                     Button(
                         onClick = {
-                            val trimmed = directUrl.trim()
+                            val raw = directUrl.trim()
+                            if (raw.isBlank()) {
+                                statusMessage = "Paste a direct .mp3 or .mp4 URL first"
+                                return@Button
+                            }
+                            val trimmed = if (raw.startsWith("http://") || raw.startsWith("https://")) {
+                                raw
+                            } else {
+                                "https://$raw"
+                            }
                             val lower = trimmed.lowercase()
                             if (lower.contains("youtube.com") || lower.contains("youtu.be") || lower.contains("instagram.com")) {
                                 statusMessage = "YouTube/Instagram webpage links cannot be downloaded directly. Save the audio/video to your phone first, then tap Choose Audio or Video File."
-                            } else if (trimmed.isNotBlank()) {
+                            } else {
                                 val resolvedUrl = Regex("drive\\.google\\.com/file/d/([^/]+)")
                                     .find(trimmed)?.groupValues?.getOrNull(1)
                                     ?.let { id -> "https://drive.google.com/uc?export=download&id=$id" }
                                     ?: trimmed
                                 stopPlayback()
                                 isDownloadingUrl = true
-                                statusMessage = null
+                                statusMessage = "Loading audio..."
                                 scope.launch {
                                     val downloadResult = withContext(Dispatchers.IO) {
                                         runCatching {
-                                            val dest = java.io.File(context.cacheDir, "ringtone_download.tmp")
                                             val conn = (java.net.URL(resolvedUrl).openConnection() as java.net.HttpURLConnection).apply {
                                                 requestMethod = "GET"
                                                 instanceFollowRedirects = true
@@ -1201,6 +1213,12 @@ private fun RingtoneTab() {
                                                 conn.disconnect()
                                                 throw IllegalStateException("Link returned a webpage, not an audio/video file")
                                             }
+                                            val ext = if (contentType.contains("mpeg") || resolvedUrl.lowercase().contains(".mp3")) {
+                                                "mp3"
+                                            } else {
+                                                "mp4"
+                                            }
+                                            val dest = java.io.File(context.cacheDir, "ringtone_download.$ext")
                                             conn.inputStream.use { input ->
                                                 dest.outputStream().use { out -> input.copyTo(out) }
                                             }
@@ -1216,6 +1234,7 @@ private fun RingtoneTab() {
                                         durationMs = info.durationMs
                                         val totalSec = (info.durationMs / 1000f).coerceAtLeast(2f)
                                         trimRange = 0f..totalSec.coerceAtMost(30f)
+                                        statusMessage = "Loaded! Adjust Start/End and tap Preview or Set Ringtone"
                                     }.onFailure { err ->
                                         statusMessage = "URL error: ${err.message}"
                                     }

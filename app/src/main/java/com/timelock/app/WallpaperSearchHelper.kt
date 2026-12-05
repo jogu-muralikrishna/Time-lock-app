@@ -21,7 +21,7 @@ object WallpaperSearchHelper {
         runCatching {
             val cleanQuery = query.trim().ifBlank { "nature" }
             val encoded = URLEncoder.encode(cleanQuery, "UTF-8")
-            val apiUrl = "https://wallhaven.cc/api/v1/search?q=$encoded&purity=100&sorting=relevance"
+            val apiUrl = "https://wallhaven.cc/api/v1/search?q=$encoded&purity=100&categories=100&sorting=favorites&order=desc"
 
             val conn = (URL(apiUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
