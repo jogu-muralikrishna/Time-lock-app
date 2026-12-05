@@ -43,6 +43,10 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.TimeLock">
 
+        <meta-data
+            android:name="com.startapp.sdk.APPLICATION_ID"
+            android:value="211694535" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

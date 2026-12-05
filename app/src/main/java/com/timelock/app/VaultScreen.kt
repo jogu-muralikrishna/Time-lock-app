@@ -67,6 +67,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import com.startapp.sdk.ads.banner.Banner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -269,48 +271,62 @@ fun VaultScreen(
             )
         }
 
-        when (selectedTab) {
-            0 -> ProtectionTab(
-                use24Hour = use24Hour,
-                autoLockOnBackground = autoLockOnBackground,
-                screenLockEnabled = screenLockEnabled,
-                appLockEnabled = appLockEnabled,
-                autoPromptBiometric = autoPromptBiometric,
-                hideFingerprint = hideFingerprint,
-                fingerprintOnlyMode = fingerprintOnlyMode,
-                permissionState = permissionState,
-                onToggle24Hour = onToggle24Hour,
-                onToggleAutoLock = onToggleAutoLock,
-                onToggleScreenLock = onToggleScreenLock,
-                onToggleAppLock = onToggleAppLock,
-                onToggleAutoPromptBiometric = onToggleAutoPromptBiometric,
-                onToggleHideFingerprint = onToggleHideFingerprint,
-                onToggleFingerprintOnlyMode = onToggleFingerprintOnlyMode,
-                onRequestOverlayPermission = onRequestOverlayPermission,
-                onRequestUsagePermission = onRequestUsagePermission,
-                onRequestNotificationPermission = onRequestNotificationPermission,
-                onRequestBatteryPermission = onRequestBatteryPermission,
-                onOpenAppInfo = onOpenAppInfo,
-                onOpenScreenLockSettings = onOpenScreenLockSettings,
-                onTestScreenLock = onTestScreenLock
-            )
-            1 -> AppLockTab(
-                installedApps = installedApps,
-                isLoadingApps = isLoadingApps,
-                lockedPackages = lockedPackages,
-                appCustomPins = appCustomPins,
-                appLockEnabled = appLockEnabled,
-                onToggleAppPackage = onToggleAppPackage,
-                onSetPinForApps = onSetPinForApps,
-                onEnableAppLock = { onToggleAppLock(true) }
-            )
-            2 -> VaultNotesTab(
-                notes = notes,
-                onNotesChange = onNotesChange
-            )
-            3 -> RingtoneTab()
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            when (selectedTab) {
+                0 -> ProtectionTab(
+                    use24Hour = use24Hour,
+                    autoLockOnBackground = autoLockOnBackground,
+                    screenLockEnabled = screenLockEnabled,
+                    appLockEnabled = appLockEnabled,
+                    autoPromptBiometric = autoPromptBiometric,
+                    hideFingerprint = hideFingerprint,
+                    fingerprintOnlyMode = fingerprintOnlyMode,
+                    permissionState = permissionState,
+                    onToggle24Hour = onToggle24Hour,
+                    onToggleAutoLock = onToggleAutoLock,
+                    onToggleScreenLock = onToggleScreenLock,
+                    onToggleAppLock = onToggleAppLock,
+                    onToggleAutoPromptBiometric = onToggleAutoPromptBiometric,
+                    onToggleHideFingerprint = onToggleHideFingerprint,
+                    onToggleFingerprintOnlyMode = onToggleFingerprintOnlyMode,
+                    onRequestOverlayPermission = onRequestOverlayPermission,
+                    onRequestUsagePermission = onRequestUsagePermission,
+                    onRequestNotificationPermission = onRequestNotificationPermission,
+                    onRequestBatteryPermission = onRequestBatteryPermission,
+                    onOpenAppInfo = onOpenAppInfo,
+                    onOpenScreenLockSettings = onOpenScreenLockSettings,
+                    onTestScreenLock = onTestScreenLock
+                )
+                1 -> AppLockTab(
+                    installedApps = installedApps,
+                    isLoadingApps = isLoadingApps,
+                    lockedPackages = lockedPackages,
+                    appCustomPins = appCustomPins,
+                    appLockEnabled = appLockEnabled,
+                    onToggleAppPackage = onToggleAppPackage,
+                    onSetPinForApps = onSetPinForApps,
+                    onEnableAppLock = { onToggleAppLock(true) }
+                )
+                2 -> VaultNotesTab(
+                    notes = notes,
+                    onNotesChange = onNotesChange
+                )
+                3 -> RingtoneTab()
+            }
         }
+
+        StartIoBanner()
     }
+}
+
+@Composable
+private fun StartIoBanner() {
+    AndroidView(
+        factory = { ctx -> Banner(ctx) },
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(54.dp)
+    )
 }
 
 @Composable
