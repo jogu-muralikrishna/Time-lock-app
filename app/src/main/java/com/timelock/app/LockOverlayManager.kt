@@ -110,39 +110,14 @@ class LockOverlayManager(
         root.isFocusableInTouchMode = true
         root.requestFocus()
         val prefs = VaultPreferences(context)
-        val wallpaperBitmap = prefs.loadLockWallpaperBitmap(context)
-        if (wallpaperBitmap != null) {
-            val wallpaperView = ImageView(context).apply {
-                setImageBitmap(wallpaperBitmap)
-                scaleType = ImageView.ScaleType.CENTER_CROP
-            }
-            root.addView(
-                wallpaperView,
-                FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT,
-                    FrameLayout.LayoutParams.MATCH_PARENT
-                )
+        root.background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(
+                Color.parseColor("#0B1020"),
+                Color.parseColor("#111936"),
+                Color.parseColor("#0A0E1A")
             )
-            val scrim = View(context).apply {
-                setBackgroundColor(Color.parseColor("#73000000"))
-            }
-            root.addView(
-                scrim,
-                FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT,
-                    FrameLayout.LayoutParams.MATCH_PARENT
-                )
-            )
-        } else {
-            root.background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(
-                    Color.parseColor("#0B1020"),
-                    Color.parseColor("#111936"),
-                    Color.parseColor("#0A0E1A")
-                )
-            )
-        }
+        )
 
         val mainColumn = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
