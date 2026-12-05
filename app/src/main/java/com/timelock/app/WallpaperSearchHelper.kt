@@ -20,15 +20,12 @@ object WallpaperSearchHelper {
     suspend fun searchWallpapers(query: String): Result<List<OnlineWallpaperItem>> = withContext(Dispatchers.IO) {
         runCatching {
             val cleanQuery = query.trim().ifBlank { "nature" }
-            val encoded = URLEncoder.encode("$cleanQuery wallpaper", "UTF-8")
-            val apiUrl = "https://commons.wikimedia.org/w/api.php" +
-                "?action=query&generator=search&gsrsearch=$encoded" +
-                "&gsrnamespace=6&gsrlimit=12&prop=imageinfo" +
-                "&iiprop=url&iiurlwidth=900&format=json"
+            val encoded = URLEncoder.encode(cleanQuery, "UTF-8")
+            val apiUrl = "https://api.openverse.org/v1/images/?q=$encoded&page_size=15&mature=false"
 
             val conn = (URL(apiUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                setRequestProperty("User-Agent", "SmartLockAndroid/1.0 (https://github.com)")
+                setRequestProperty("User-Agent", "SmartLockAndroid/1.0")
                 connectTimeout = 8000
                 readTimeout = 8000
             }
@@ -37,23 +34,22 @@ object WallpaperSearchHelper {
             conn.disconnect()
 
             val json = JSONObject(response)
-            val pages = json.optJSONObject("query")?.optJSONObject("pages")
-                ?: return@runCatching emptyList()
+            val results = json.optJSONArray("results") ?: return@runCatching emptyList()
 
             val items = mutableListOf<OnlineWallpaperItem>()
-            val keys = pages.keys()
-            while (keys.hasNext()) {
-                val key = keys.next()
-                val page = pages.optJSONObject(key) ?: continue
-                val title = page.optString("title", "Wallpaper").removePrefix("File:")
-                val infoArray = page.optJSONArray("imageinfo") ?: continue
-                val info = infoArray.optJSONObject(0) ?: continue
-                val fullUrl = info.optString("thumburl").ifBlank { info.optString("url") }
-                val lower = fullUrl.lowercase()
-                if (fullUrl.isNotBlank() &&
-                    (lower.contains(".jpg") || lower.contains(".jpeg") || lower.contains(".png") || lower.contains(".webp"))
-                ) {
-                    items.add(OnlineWallpaperItem(title = title, thumbUrl = fullUrl, fullUrl = fullUrl))
+            for (i in 0 until results.length()) {
+                val obj = results.optJSONObject(i) ?: continue
+                val title = obj.optString("title", "Wallpaper").ifBlank { "Wallpaper" }
+                val fullUrl = obj.optString("url", "")
+                val thumbUrl = obj.optString("thumbnail", "").ifBlank { fullUrl }
+                if (fullUrl.isNotBlank()) {
+                    items.add(
+                        OnlineWallpaperItem(
+                            title = title,
+                            thumbUrl = thumbUrl,
+                            fullUrl = fullUrl
+                        )
+                    )
                 }
             }
             items

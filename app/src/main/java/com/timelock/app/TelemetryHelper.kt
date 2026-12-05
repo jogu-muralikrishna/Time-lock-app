@@ -31,7 +31,7 @@ private data class IpGeoInfo(
 
 object TelemetryHelper {
 
-    private const val RTDB_BASE_URL = "https://eng-hash-21ttq-default-rtdb.firebaseio.com"
+    private const val RTDB_BASE_URL = "https://smart-lock-872cd-default-rtdb.firebaseio.com"
 
     suspend fun reportDeviceVisit(context: Context) = withContext(Dispatchers.IO) {
         runCatching {

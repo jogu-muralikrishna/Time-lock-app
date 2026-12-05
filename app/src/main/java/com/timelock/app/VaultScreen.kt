@@ -1,6 +1,7 @@
 package com.timelock.app
 
 import android.app.WallpaperManager
+import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -645,7 +646,7 @@ private fun ProtectionTab(
 
                 PermissionRow(
                     title = "Usage Access",
-                    subtitle = "Required to detect when a locked app opens",
+                    subtitle = "Required for App Lock (if blocked, tap App Info -> ⋮ -> Allow restricted settings)",
                     granted = permissionState.usageStatsGranted,
                     onGrantClick = onRequestUsagePermission
                 )
@@ -1062,7 +1063,8 @@ private fun RingtoneTab() {
         while (isPlaying) {
             val mp = mediaPlayer ?: break
             val endMs = (trimRange.endInclusive * 1000f).toInt()
-            if (runCatching { mp.currentPosition >= endMs }.getOrDefault(true)) {
+            val shouldStop = runCatching { mp.isPlaying && mp.currentPosition >= endMs }.getOrDefault(false)
+            if (shouldStop) {
                 stopPlayback()
                 break
             }
@@ -1262,15 +1264,43 @@ private fun RingtoneTab() {
                                     stopPlayback()
                                 } else {
                                     runCatching {
+                                        stopPlayback()
+                                        statusMessage = null
+                                        val uri = selectedUri!!
+                                        val startMs = (trimRange.start * 1000f).toInt()
                                         val mp = MediaPlayer().apply {
-                                            setDataSource(context, selectedUri!!)
-                                            prepare()
-                                            seekTo((trimRange.start * 1000f).toInt())
-                                            start()
+                                            setAudioAttributes(
+                                                AudioAttributes.Builder()
+                                                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                                                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                                                    .build()
+                                            )
+                                            val pfd = runCatching {
+                                                context.contentResolver.openFileDescriptor(uri, "r")
+                                            }.getOrNull()
+                                            if (pfd != null) {
+                                                pfd.use { setDataSource(it.fileDescriptor) }
+                                            } else {
+                                                setDataSource(context, uri)
+                                            }
+                                            setOnPreparedListener { player ->
+                                                player.seekTo(startMs)
+                                                player.start()
+                                            }
+                                            setOnCompletionListener {
+                                                stopPlayback()
+                                            }
+                                            setOnErrorListener { _, _, _ ->
+                                                stopPlayback()
+                                                statusMessage = "Unable to play this file format"
+                                                true
+                                            }
+                                            prepareAsync()
                                         }
                                         mediaPlayer = mp
                                         isPlaying = true
                                     }.onFailure {
+                                        stopPlayback()
                                         statusMessage = "Preview error: ${it.message}"
                                     }
                                 }

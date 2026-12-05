@@ -124,6 +124,8 @@ class TimeLockService : Service() {
 
         val notificationManager = getSystemService(NotificationManager::class.java)
         notificationManager.notify(NOTIFICATION_ID, buildNotification())
+        handler.removeCallbacks(appPollRunnable)
+        handler.post(appPollRunnable)
         return START_STICKY
     }
 
@@ -225,7 +227,11 @@ class TimeLockService : Service() {
         if (!powerManager.isInteractive) return
 
         val currentPkg = getForegroundPackage() ?: return
-        if (currentPkg == packageName) return
+        if (currentPkg == packageName) {
+            temporarilyUnlockedPackage = null
+            lastForegroundPackage = currentPkg
+            return
+        }
 
         if (currentPkg != lastForegroundPackage) {
             if (temporarilyUnlockedPackage != null && currentPkg != temporarilyUnlockedPackage) {
@@ -246,7 +252,7 @@ class TimeLockService : Service() {
     private fun getForegroundPackage(): String? {
         val usm = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         val endTime = System.currentTimeMillis()
-        val beginTime = endTime - 5000L
+        val beginTime = endTime - 60_000L
         val events = usm.queryEvents(beginTime, endTime)
         val event = UsageEvents.Event()
         var latestPkg: String? = null
@@ -254,19 +260,25 @@ class TimeLockService : Service() {
 
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
-            val isResumed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                event.eventType == UsageEvents.Event.ACTIVITY_RESUMED
-            } else {
-                @Suppress("DEPRECATION")
-                event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
-            }
+            @Suppress("DEPRECATION")
+            val isResumed = event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND ||
+                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                    event.eventType == UsageEvents.Event.ACTIVITY_RESUMED)
             if (isResumed && event.timeStamp >= latestTime) {
                 latestTime = event.timeStamp
                 latestPkg = event.packageName
             }
         }
 
-        return latestPkg ?: lastForegroundPackage
+        if (latestPkg != null) return latestPkg
+
+        val stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, endTime - 60_000L, endTime)
+        val recent = stats?.maxByOrNull { it.lastTimeUsed }
+        if (recent != null && recent.lastTimeUsed > 0L) {
+            return recent.packageName
+        }
+
+        return lastForegroundPackage
     }
 
     private fun launchLockActivity(mode: String, lockedPackage: String?) {
