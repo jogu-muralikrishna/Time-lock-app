@@ -21,7 +21,7 @@ object WallpaperSearchHelper {
         runCatching {
             val cleanQuery = query.trim().ifBlank { "nature" }
             val encoded = URLEncoder.encode(cleanQuery, "UTF-8")
-            val apiUrl = "https://api.openverse.org/v1/images/?q=$encoded&page_size=15&mature=false"
+            val apiUrl = "https://wallhaven.cc/api/v1/search?q=$encoded&purity=100&sorting=relevance"
 
             val conn = (URL(apiUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
@@ -30,23 +30,31 @@ object WallpaperSearchHelper {
                 readTimeout = 8000
             }
 
+            if (conn.responseCode !in 200..299) {
+                val code = conn.responseCode
+                conn.disconnect()
+                throw IllegalStateException("Search error (HTTP $code)")
+            }
+
             val response = conn.inputStream.bufferedReader().use { it.readText() }
             conn.disconnect()
 
             val json = JSONObject(response)
-            val results = json.optJSONArray("results") ?: return@runCatching emptyList()
+            val data = json.optJSONArray("data") ?: return@runCatching emptyList()
 
             val items = mutableListOf<OnlineWallpaperItem>()
-            for (i in 0 until results.length()) {
-                val obj = results.optJSONObject(i) ?: continue
-                val title = obj.optString("title", "Wallpaper").ifBlank { "Wallpaper" }
-                val fullUrl = obj.optString("url", "")
-                val thumbUrl = obj.optString("thumbnail", "").ifBlank { fullUrl }
+            for (i in 0 until data.length()) {
+                val obj = data.optJSONObject(i) ?: continue
+                val id = obj.optString("id", "Wallpaper")
+                val thumbs = obj.optJSONObject("thumbs")
+                val thumbUrl = thumbs?.optString("small").orEmpty()
+                val fullUrl = thumbs?.optString("large").orEmpty()
+                    .ifBlank { obj.optString("path", "") }
                 if (fullUrl.isNotBlank()) {
                     items.add(
                         OnlineWallpaperItem(
-                            title = title,
-                            thumbUrl = thumbUrl,
+                            title = id,
+                            thumbUrl = thumbUrl.ifBlank { fullUrl },
                             fullUrl = fullUrl
                         )
                     )

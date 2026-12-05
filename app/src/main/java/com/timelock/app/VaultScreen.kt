@@ -1173,35 +1173,51 @@ private fun RingtoneTab() {
                             if (lower.contains("youtube.com") || lower.contains("youtu.be") || lower.contains("instagram.com")) {
                                 statusMessage = "YouTube/Instagram webpage links cannot be downloaded directly. Save the audio/video to your phone first, then tap Choose Audio or Video File."
                             } else if (trimmed.isNotBlank()) {
+                                val resolvedUrl = Regex("drive\\.google\\.com/file/d/([^/]+)")
+                                    .find(trimmed)?.groupValues?.getOrNull(1)
+                                    ?.let { id -> "https://drive.google.com/uc?export=download&id=$id" }
+                                    ?: trimmed
                                 stopPlayback()
                                 isDownloadingUrl = true
                                 statusMessage = null
                                 scope.launch {
-                                    val downloadedUri = withContext(Dispatchers.IO) {
+                                    val downloadResult = withContext(Dispatchers.IO) {
                                         runCatching {
                                             val dest = java.io.File(context.cacheDir, "ringtone_download.tmp")
-                                            val conn = (java.net.URL(trimmed).openConnection() as java.net.HttpURLConnection).apply {
+                                            val conn = (java.net.URL(resolvedUrl).openConnection() as java.net.HttpURLConnection).apply {
                                                 requestMethod = "GET"
+                                                instanceFollowRedirects = true
+                                                setRequestProperty("User-Agent", "Mozilla/5.0 (Android)")
                                                 connectTimeout = 10000
-                                                readTimeout = 15000
+                                                readTimeout = 20000
+                                            }
+                                            val code = conn.responseCode
+                                            val contentType = conn.contentType?.lowercase() ?: ""
+                                            if (code !in 200..299) {
+                                                conn.disconnect()
+                                                throw IllegalStateException("HTTP $code")
+                                            }
+                                            if (contentType.contains("text/html")) {
+                                                conn.disconnect()
+                                                throw IllegalStateException("Link returned a webpage, not an audio/video file")
                                             }
                                             conn.inputStream.use { input ->
                                                 dest.outputStream().use { out -> input.copyTo(out) }
                                             }
                                             conn.disconnect()
                                             Uri.fromFile(dest)
-                                        }.getOrNull()
+                                        }
                                     }
                                     isDownloadingUrl = false
-                                    if (downloadedUri != null) {
+                                    downloadResult.onSuccess { downloadedUri ->
                                         selectedUri = downloadedUri
                                         val info = RingtoneHelper.readAudioInfo(context, downloadedUri)
                                         clipTitle = info.title
                                         durationMs = info.durationMs
                                         val totalSec = (info.durationMs / 1000f).coerceAtLeast(2f)
                                         trimRange = 0f..totalSec.coerceAtMost(30f)
-                                    } else {
-                                        statusMessage = "Could not load direct audio/video URL"
+                                    }.onFailure { err ->
+                                        statusMessage = "URL error: ${err.message}"
                                     }
                                 }
                             }
