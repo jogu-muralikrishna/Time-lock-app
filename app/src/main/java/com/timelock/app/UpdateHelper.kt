@@ -2,11 +2,10 @@ package com.timelock.app
 
 import android.content.Context
 import android.content.Intent
-import androidx.core.content.FileProvider
+import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -41,14 +40,13 @@ object UpdateHelper {
             for (i in 0 until assets.length()) {
                 val asset = assets.optJSONObject(i) ?: continue
                 val name = asset.optString("name", "")
-                if (name.endsWith(".apk", ignoreCase = true)) {
+                if (name.equals("app-release.apk", ignoreCase = true)) {
                     val updatedAt = asset.optString("updated_at", json.optString("published_at", ""))
                     val url = asset.optString("browser_download_url", "")
                     if (url.isNotBlank() && updatedAt.isNotBlank()) {
                         val prefs = VaultPreferences(context)
                         val seen = prefs.lastSeenReleaseDate
                         if (seen.isBlank()) {
-                            // Record initial baseline on first check so we only prompt on newer releases
                             prefs.lastSeenReleaseDate = updatedAt
                             return@runCatching null
                         }
@@ -62,32 +60,13 @@ object UpdateHelper {
         }.getOrNull()
     }
 
-    suspend fun downloadAndInstall(context: Context, info: AppUpdateInfo): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun downloadAndInstall(context: Context, info: AppUpdateInfo): Result<Unit> = withContext(Dispatchers.Main) {
         runCatching {
-            val apkFile = File(context.cacheDir, "smartlock-update.apk")
-            val conn = (URL(info.downloadUrl).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                setRequestProperty("User-Agent", "SmartLockAndroid/1.0")
-                connectTimeout = 10000
-                readTimeout = 20000
-            }
-            conn.inputStream.use { input ->
-                apkFile.outputStream().use { output -> input.copyTo(output) }
-            }
-            conn.disconnect()
-
             VaultPreferences(context).lastSeenReleaseDate = info.updatedAt
-
-            val uri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                apkFile
-            )
-            val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(info.downloadUrl)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            context.startActivity(installIntent)
+            context.startActivity(browserIntent)
         }
     }
 }
