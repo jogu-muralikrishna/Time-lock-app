@@ -19,21 +19,22 @@ object WallpaperSearchHelper {
 
     suspend fun searchWallpapers(query: String): Result<List<OnlineWallpaperItem>> = withContext(Dispatchers.IO) {
         runCatching {
-            val cleanQuery = query.trim().ifBlank { "wallpaper" }
+            val cleanQuery = query.trim().ifBlank { "nature" }
             val encoded = URLEncoder.encode(cleanQuery, "UTF-8")
 
-            // Prefer vertical mobile-friendly top wallpapers first
-            val portraitUrl = "https://wallhaven.cc/api/v1/search?q=$encoded&purity=100&categories=100&ratios=9x16,10x16,9x18,3x4&sorting=toplist&topRange=1y"
-            val portraitList = fetchWallhavenList(portraitUrl)
-            if (portraitList.isNotEmpty()) return@runCatching portraitList
+            // Prefer vertical mobile lock-screen wallpapers first; fall back to general if empty
+            val portraitUrl = "https://wallhaven.cc/api/v1/search?q=$encoded&purity=100&categories=100&ratios=9x16,10x16,9x18&sorting=favorites&order=desc"
+            val portraitResults = fetchItems(portraitUrl)
+            if (portraitResults.isNotEmpty()) {
+                return@runCatching portraitResults
+            }
 
-            // Fallback to general top-favorited wallpapers if no portrait match
-            val fallbackUrl = "https://wallhaven.cc/api/v1/search?q=$encoded&purity=100&categories=100&sorting=favorites&order=desc"
-            fetchWallhavenList(fallbackUrl)
+            val generalUrl = "https://wallhaven.cc/api/v1/search?q=$encoded&purity=100&categories=100&sorting=favorites&order=desc"
+            fetchItems(generalUrl)
         }
     }
 
-    private fun fetchWallhavenList(apiUrl: String): List<OnlineWallpaperItem> {
+    private fun fetchItems(apiUrl: String): List<OnlineWallpaperItem> {
         val conn = (URL(apiUrl).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             setRequestProperty("User-Agent", "SmartLockAndroid/1.0")
@@ -44,7 +45,7 @@ object WallpaperSearchHelper {
         if (conn.responseCode !in 200..299) {
             val code = conn.responseCode
             conn.disconnect()
-            throw IllegalStateException("Search error (HTTP $code)")
+            throw IllegalStateException("Search unavailable (HTTP $code)")
         }
 
         val response = conn.inputStream.bufferedReader().use { it.readText() }

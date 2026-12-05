@@ -4,6 +4,10 @@ import android.app.WallpaperManager
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -14,14 +18,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -129,6 +131,15 @@ fun VaultScreen(
 ) {
     var activeTimePin by remember { mutableStateOf(TimePinHelper.getCurrentTimePin(use24Hour)) }
     var selectedTab by remember { mutableIntStateOf(0) }
+    val context = LocalContext.current
+    var shownInterstitialOnce by remember { mutableStateOf(false) }
+
+    LaunchedEffect(selectedTab) {
+        if ((selectedTab == 2 || selectedTab == 3) && !shownInterstitialOnce) {
+            shownInterstitialOnce = true
+            runCatching { StartAppAd.showAd(context) }
+        }
+    }
 
     LaunchedEffect(use24Hour) {
         while (true) {
@@ -177,7 +188,7 @@ fun VaultScreen(
                 )
                 Column {
                     Text(
-                        text = "Settings",
+                        text = "Smart Lock",
                         color = Color.White,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.SemiBold
@@ -325,51 +336,44 @@ fun VaultScreen(
 
 @Composable
 private fun StartIoBanner() {
-    var adStatus by remember { mutableStateOf<String?>(null) }
+    AndroidView(
+        factory = { ctx ->
+            val container = FrameLayout(ctx).apply {
+                layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            }
+            val banner = Banner(ctx, object : BannerListener {
+                override fun onReceiveAd(bannerView: View?) {
+                    bannerView?.visibility = View.VISIBLE
+                }
 
-    Column(
+                override fun onFailedToReceiveAd(bannerView: View?) {
+                    // Retry once after a short delay if initial request fails
+                    bannerView?.postDelayed({
+                        runCatching { (bannerView as? Banner)?.loadAd(320, 50) }
+                    }, 5000L)
+                }
+
+                override fun onImpression(bannerView: View?) {}
+                override fun onClick(bannerView: View?) {}
+            })
+            val lp = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER_HORIZONTAL
+            )
+            container.addView(banner, lp)
+            container.post {
+                runCatching { banner.loadAd(320, 50) }
+            }
+            container
+        },
         modifier = Modifier
             .fillMaxWidth()
-            .wrapContentHeight(),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        if (adStatus != null) {
-            Text(
-                text = adStatus!!,
-                color = Color(0xFF64748B),
-                fontSize = 10.sp
-            )
-        }
-        AndroidView(
-            factory = { ctx ->
-                Banner(
-                    ctx,
-                    object : BannerListener {
-                        override fun onReceiveAd(banner: android.view.View?) {
-                            adStatus = null
-                        }
-
-                        override fun onFailedToReceiveAd(banner: android.view.View?) {
-                            adStatus = "Ad pending store verification"
-                        }
-
-                        override fun onImpression(banner: android.view.View?) = Unit
-
-                        override fun onClick(banner: android.view.View?) = Unit
-                    }
-                ).apply {
-                    runCatching {
-                        loadAd(320, 50)
-                        showBanner()
-                    }
-                }
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = 50.dp)
-                .wrapContentHeight()
-        )
-    }
+            .height(56.dp)
+    )
 }
 
 @Composable
@@ -1459,23 +1463,11 @@ private fun VaultNotesTab(
     notes: String,
     onNotesChange: (String) -> Unit
 ) {
-    val context = LocalContext.current
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(20.dp)
     ) {
-        OutlinedButton(
-            onClick = {
-                runCatching { StartAppAd.showAd(context) }
-            },
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Text("Support App (Show Ad)")
-        }
-
         Card(
             colors = CardDefaults.cardColors(containerColor = Color(0xFF131C31)),
             shape = RoundedCornerShape(16.dp),
