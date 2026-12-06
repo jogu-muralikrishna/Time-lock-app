@@ -26,8 +26,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.fragment.app.FragmentActivity
+import com.startapp.sdk.adsbase.Ad
 import com.startapp.sdk.adsbase.StartAppAd
 import com.startapp.sdk.adsbase.StartAppSDK
+import com.startapp.sdk.adsbase.adlisteners.AdEventListener
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -53,12 +55,25 @@ class MainActivity : FragmentActivity() {
 
                 var isUnlocked by remember { mutableStateOf(false) }
                 var shownUnlockAd by remember { mutableStateOf(false) }
+                var unlockAdReady by remember { mutableStateOf(false) }
                 val unlockAd = remember {
-                    StartAppAd(this@MainActivity).apply { runCatching { loadAd() } }
+                    StartAppAd(this@MainActivity).apply {
+                        runCatching {
+                            loadAd(object : AdEventListener {
+                                override fun onReceiveAd(ad: Ad) {
+                                    unlockAdReady = true
+                                }
+
+                                override fun onFailedToReceiveAd(ad: Ad?) {
+                                    unlockAdReady = false
+                                }
+                            })
+                        }
+                    }
                 }
 
-                LaunchedEffect(isUnlocked) {
-                    if (isUnlocked && !shownUnlockAd) {
+                LaunchedEffect(isUnlocked, unlockAdReady) {
+                    if (isUnlocked && unlockAdReady && !shownUnlockAd) {
                         shownUnlockAd = true
                         runCatching { unlockAd.showAd() }
                     }
