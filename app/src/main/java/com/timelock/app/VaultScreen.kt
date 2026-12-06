@@ -316,10 +316,13 @@ fun VaultScreen(
 private fun StartIoBanner() {
     AndroidView(
         factory = { ctx ->
+            val density = ctx.resources.displayMetrics.density
+            val widthPx = (320 * density).toInt()
+            val heightPx = (50 * density).toInt()
             val container = FrameLayout(ctx).apply {
                 layoutParams = ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
+                    heightPx
                 )
             }
             val banner = Banner(ctx, object : BannerListener {
@@ -328,7 +331,6 @@ private fun StartIoBanner() {
                 }
 
                 override fun onFailedToReceiveAd(bannerView: View?) {
-                    // Retry once after a short delay if initial request fails
                     bannerView?.postDelayed({
                         runCatching { (bannerView as? Banner)?.loadAd(320, 50) }
                     }, 5000L)
@@ -338,16 +340,19 @@ private fun StartIoBanner() {
                 override fun onClick(bannerView: View?) {}
             })
             val lp = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER_HORIZONTAL
+                widthPx,
+                heightPx,
+                Gravity.CENTER
             )
             container.addView(banner, lp)
+            container.post {
+                runCatching { banner.loadAd(320, 50) }
+            }
             container
         },
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .height(54.dp)
     )
 }
 

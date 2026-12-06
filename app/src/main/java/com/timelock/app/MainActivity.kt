@@ -52,6 +52,17 @@ class MainActivity : FragmentActivity() {
                 val lifecycleOwner = LocalLifecycleOwner.current
 
                 var isUnlocked by remember { mutableStateOf(false) }
+                var shownUnlockAd by remember { mutableStateOf(false) }
+                val unlockAd = remember {
+                    StartAppAd(this@MainActivity).apply { runCatching { loadAd() } }
+                }
+
+                LaunchedEffect(isUnlocked) {
+                    if (isUnlocked && !shownUnlockAd) {
+                        shownUnlockAd = true
+                        runCatching { unlockAd.showAd() }
+                    }
+                }
                 var unlockedMethod by remember { mutableStateOf("Time PIN") }
                 var use24Hour by remember { mutableStateOf(prefs.use24Hour) }
                 var autoLock by remember { mutableStateOf(prefs.autoLockOnBackground) }
